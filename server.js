@@ -230,7 +230,6 @@ socket.on('requestJoinRoom',data=>{
    room.seats[rejoinIdx].takenOver=false;
    socket.join(room.id); socket.data.roomId=room.id; socket.data.seat=rejoinIdx;
    socket.emit('youAre',{roomId:room.id,seat:rejoinIdx,isSpectator:false,isOwner:room.ownerId===pid});
-   io.to(socket.id).emit('forceRefresh',{});
    broadcastGameState(room);
    LOG(`Rejoin via requestJoin ${pid} seat ${rejoinIdx}`);
    return;
@@ -260,7 +259,6 @@ socket.on('requestJoinRoom',data=>{
  room.game.lastActivity=Date.now(); room.game.turnStart=Date.now();
  socket.emit('youAre',{roomId:room.id,seat:seatIdx,isSpectator:false,isOwner:room.ownerId===pid});
  LOG(`Join ${room.id} seat ${seatIdx} ${name}`);
- io.to(socket.id).emit('forceRefresh',{});
  broadcastGameState(room);
  // CUSTOM ROOMS: don't auto-start, wait for owner Start button
  if(!room.isCustom){
