@@ -25,11 +25,11 @@ getNextChooser(cur,scores){const team=cur%2===0?0:1,opp=1-team;if(scores[team]==
 isScoringLead({leadNo,firstDone,pending}){if(leadNo===13) return true;return firstDone ? pending>=1 : pending>=2;},
 requiredPending({leadNo,firstDone}){if(leadNo===13) return 1;return firstDone?2:3;}
 });
-function createRoom(name,roomPass,maxHumans=4,isCustom=false,ownerId=null,allowSpectators=true){
+function createRoom(name,maxHumans=4,isCustom=false,ownerId=null,allowSpectators=true){
 let id=makeId();
-let room={id,name:name||('Room '+id),roomPass:roomPass||null,maxHumans,inviteToken:makeId().slice(0,4),seats:[null,null,null,null],spectators:[],queue:[],game:null,created:Date.now()};
+let room={id,name:name||('Room '+id),maxHumans,inviteToken:makeId().slice(0,4),seats:[null,null,null,null],spectators:[],queue:[],game:null,created:Date.now()};
 resetGame(room);
-room.isCustom=isCustom; room.ownerId=ownerId; room.allowSpectators=allowSpectators; room.hasPassword=!!roomPass; room.roomPass=roomPass||null; rooms[id]=room;
+room.isCustom=isCustom; room.ownerId=ownerId; room.allowSpectators=allowSpectators; room.hasPassword=false; rooms[id]=room;
 return room;
 }
 function resetGame(room){
@@ -130,7 +130,7 @@ setTimeout(()=>{
    resetGame(rooms[room.id]);
    LOG(`Room ${room.id} -> READY lobby`);
    broadcastGameState(rooms[room.id]);
-   io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:!!r.roomPass,score:r.game?r.game.teamScore:[0,0]})));
+   io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]})));
    if(room.id!=='GAMEROOM1' && room.id!=='GAMEROOM2'){
      if(rooms[room.id].spectators.length===0) {delete rooms[room.id];LOG(`Room ${room.id} closed`);}
    }
@@ -138,7 +138,7 @@ setTimeout(()=>{
  }
  resetGame(rooms[room.id]);
  broadcastGameState(rooms[room.id]);
- io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:!!r.roomPass,score:r.game?r.game.teamScore:[0,0]})));
+ io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]})));
  if(rooms[room.id].game.rang==='?' && isSeatBot(rooms[room.id],rooms[room.id].game.chooser)) setTimeout(()=>autoPickRang(rooms[room.id],rooms[room.id].game.chooser),900);
 },5000);return;}
 broadcastGameState(room);if(!g.gameOver) setTimeout(()=>checkBot(room),700);
@@ -160,7 +160,7 @@ function checkBot(room){
  }
 }
 function autoPickRang(room,c){let g=room.game;if(!g||g.rang!=='?') return;let cnt={};suits.forEach(s=>cnt[s]=0);g.hands[c].forEach(x=>cnt[x.s]++);let best='♠',mx=-1;suits.forEach(s=>{if(cnt[s]>mx){mx=cnt[s];best=s;}});g.rang=best;g.rangChooserName=room.seats[c]?.name||`P${c}`;g.msg=`${g.rangChooserName} (P${c}) picked Rang ${best}. All have 13 cards.`;dealRemaining(room);broadcastGameState(room);setTimeout(()=>checkBot(room),700);}
-function getRoomList(){return Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:!!r.roomPass,score:r.game?r.game.teamScore:[0,0]}));}
+function getRoomList(){return Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]}));}
 function cleanupRoomIfEmpty(room){if(!room) return;if(hasHuman(room)||room.spectators.length>0) return;if(room.id==='GAMEROOM1'||room.id==='GAMEROOM2'){room.seats=[null,null,null,null];resetGame(room);broadcastGameState(room);return;}delete rooms[room.id];io.emit('roomList',getRoomList());}
 function processQueuedPlayers(room){
  if(!room||!room.queue.length) return;
@@ -216,10 +216,6 @@ socket.on('auth',d=>{
 socket.on('listRooms',()=>{socket.emit('roomList',getRoomList());});
 socket.on('requestJoinRoom',data=>{
  let room=rooms[data.roomId]; if(!room){socket.emit('authFail',{msg:'room not found'});return;}
- // PASSWORD FIX: trim and allow empty string handling, for custom rooms
- let entered = (data.password||data.roomPass||'').toString().trim();
- let actual = (room.roomPass||'').toString().trim();
- if(room.roomPass && actual!=='' && actual!==entered){socket.emit('authFail',{msg:'wrong room pass'});return;}
  let pid=socket.data.playerId||makeId(); socket.data.playerId=pid;
  let name=socket.data.name||data.name||'Player';
  // Rejoin own seat first
@@ -336,7 +332,7 @@ socket.on('disconnect',()=>{
  }
 });
 socket.on('createRoom',data=>{
- let r=createRoom(data.name||'Custom Room',data.password||null,data.maxHumans||4,true,socket.data.playerId,data.allowSpectators!==false);
+ let r=createRoom(data.name||'Custom Room',data.maxHumans||4,true,socket.data.playerId,data.allowSpectators!==false);
  let seatIdx=0;
  r.seats[seatIdx]={playerId:socket.data.playerId,name:socket.data.name||'Owner',isBot:false,socketId:socket.id,takenOver:false,disconnectedAt:null};
  socket.data.roomId=r.id; socket.join(r.id); socket.data.seat=seatIdx;
@@ -363,5 +359,5 @@ socket.on('voice-message',d=>{
 });
 });
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
-(()=>{let r1=createRoom("Game Room 1",null,4);let oldId1=r1.id;rooms["GAMEROOM1"]=r1;r1.id="GAMEROOM1";r1.name="Game Room 1";delete rooms[oldId1];let r2=createRoom("Game Room 2",null,4);let oldId2=r2.id;rooms["GAMEROOM2"]=r2;r2.id="GAMEROOM2";r2.name="Game Room 2";delete rooms[oldId2];LOG("Rooms GAMEROOM1/2 created - STABLE-v2 INSTANT BOT + REJOIN");})();
+(()=>{let r1=createRoom("Game Room 1",4);let oldId1=r1.id;rooms["GAMEROOM1"]=r1;r1.id="GAMEROOM1";r1.name="Game Room 1";delete rooms[oldId1];let r2=createRoom("Game Room 2",4);let oldId2=r2.id;rooms["GAMEROOM2"]=r2;r2.id="GAMEROOM2";r2.name="Game Room 2";delete rooms[oldId2];LOG("Rooms GAMEROOM1/2 created - STABLE-v2 INSTANT BOT + REJOIN");})();
 server.listen(PORT,()=>LOG(`Server on ${PORT} PASS=${SITE_PASS} v2`));
