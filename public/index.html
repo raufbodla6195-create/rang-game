@@ -1,0 +1,127 @@
+<!-- ONLY mic part replaced - full file kept same as before, but new push-to-talk -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"><title>Rang - Multiplayer</title>
+<style>
+body{ background:#0d5a2a; color:white; font-family:Arial; margin:0; text-align:center; padding:6px; }
+.card{ background:white; color:black; border-radius:14px; padding:14px; margin:10px auto; max-width:380px; box-shadow:0 4px 12px #0006; }
+button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cursor:pointer; user-select:none; }
+#gameView{ display:none; }
+#rang{ background:white; display:table; min-width:160px; height:36px; line-height:36px; padding:0 12px; margin:8px auto; border-radius:30px; font-size:16px; border:4px solid gold; color:black; }
+#msg{ background:#000c; padding:6px; margin:4px; font-size:13px; min-height:18px; border-radius:6px; }
+#center{ display:flex; justify-content:center; gap:6px; margin:8px auto; min-height:72px; width:98%; max-width:380px; border:2px dashed gold; border-radius:10px; padding:6px; background:#0003; }
+#center .card{ flex:0 1 58px; width:58px; height:66px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-weight:bold; font-size:16px; }
+#hand{ width:100%; padding:4px; display:flex; flex-wrap:wrap; justify-content:center; gap:5px; max-width:380px; margin:10px auto; background:#0002; border-radius:8px; min-height:80px; }
+#hand .hcard{ flex:0 1 56px; width:56px; height:64px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:15px; cursor:pointer; }
+#lastHand{ display:flex; justify-content:center; gap:4px; min-height:50px; margin:auto; width:98%; max-width:360px; }
+#lastHand .card{ flex:0 1 50px; width:50px; height:56px; background:#fff9; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-size:14px; font-weight:bold; }
+#toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111; color:white; padding:12px 20px; border-radius:22px; font-size:13px; display:none; z-index:300; }
+#createModal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#000b; z-index:150; align-items:center; justify-content:center; }
+.topBar{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px; }
+#voiceFeed{ max-height:90px; overflow-y:auto; background:#0005; border-radius:8px; padding:4px; margin:4px; text-align:left; }
+.voiceMsg{ background:white; color:black; border-radius:14px; padding:6px 10px; margin:4px 0; display:flex; align-items:center; gap:6px; font-size:12px; max-width:85%; }
+#recIndicator{ display:none; background:#a00; color:white; padding:8px; border-radius:20px; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:400; font-weight:bold; animation:pulse 1s infinite; }
+@keyframes pulse{ 0%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.1)} 100%{transform:translate(-50%,-50%) scale(1)} }
+</style>
+</head>
+<body>
+<div id="toast">Link copied!</div>
+<div id="recIndicator">🔴 Recording... release to send</div>
+<div id="lobby">
+<h2>♠ Rang Lobby ♥</h2>
+<div class="card"><div>Site Password:</div><input id="sitePass" type="password" value="rang2026" style="padding:8px;border-radius:8px;width:80%"><br><br><div>Your Name:</div><input id="playerName" value="" placeholder="Your name" style="padding:8px;border-radius:8px;width:80%"><br><br><button onclick="doAuth()" style="background:gold; width:80%">Enter Lobby</button><div id="lobbyMsg" style="font-size:12px;margin-top:8px"></div></div>
+<div id="roomList" class="card" style="display:none"><h3>Game Rooms</h3><div id="rooms"></div><button onclick="openCreateModal()" style="background:linear-gradient(135deg,#222,#444);color:white;margin-top:12px;width:100%;padding:12px;font-size:15px">✨ Create Your Own Game Room</button></div>
+</div>
+<div id="createModal" onclick="if(event.target==this) closeCreateModal()"><div class="card" style="max-width:360px;width:90%; text-align:left"><h3 style="text-align:center">Create Your Own Game Room</h3><label>Room Name</label><br><input id="cName" style="width:100%;padding:8px;border-radius:8px;margin:4px 0" placeholder="e.g. Lahore Night"><br><label>Room Password (optional)</label><br><input id="cPass" type="password" style="width:100%;padding:8px;border-radius:8px;margin:4px 0" placeholder="Leave empty"><br><label>Max Players</label><br><select id="cMax" style="width:100%;padding:8px;border-radius:8px;margin:4px 0"><option value="4" selected>4 Players</option><option value="2">2 Players</option></select><br><label><input type="checkbox" id="cSpec" checked> Allow Spectators</label><br><br><button onclick="createCustomRoom()" style="background:gold;width:100%;padding:12px">Create Room 🔒</button><button onclick="closeCreateModal()" style="background:#ddd;width:100%;margin-top:6px">Cancel</button></div></div>
+<div id="gameView">
+<div class="topBar"><button id="inviteBtn" onclick="inviteFriends()" style="background:#25D366;color:white">📩 Invite</button><button onclick="shareWhatsApp()" style="background:#128C7E;color:white">WhatsApp</button><button id="micBtn" onmousedown="startRec()" onmouseup="stopRec()" ontouchstart="startRec()" ontouchend="stopRec()" style="background:#444;color:white">🎙️ Hold to Talk</button><button onclick="leaveRoom()" style="background:#a00;color:white">Leave</button></div>
+<div id="specBadge" style="display:none;background:orange;color:black;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:bold;margin:4px auto;max-width:200px">👁️ SPECTATING</div>
+<div id="ownerBar" style="display:none"><button onclick="startGame()" style="background:gold; padding:10px 20px; margin:6px">▶️ Start Game</button></div>
+<h1 id="rang">Loading...</h1>
+<div id="rangPicker" style="display:none;background:gold;padding:6px;margin:5px;border-radius:10px"><div style="color:black;font-weight:bold">YOU Pick Rang:</div><button onclick="setRang('♠')" style="width:60px;height:44px;font-size:24px;background:white;border-radius:6px">♠</button><button onclick="setRang('♥')" style="width:60px;height:44px;font-size:24px;background:white;color:red;border-radius:6px">♥</button><button onclick="setRang('♦')" style="width:60px;height:44px;font-size:24px;background:white;color:red;border-radius:6px">♦</button><button onclick="setRang('♣')" style="width:60px;height:44px;font-size:24px;background:white;border-radius:6px">♣</button></div>
+<div id="msg">Connecting...</div>
+<div style="display:flex;justify-content:space-around;background:#0006;padding:5px;font-size:12px;border-radius:6px;margin:0 4px"><span id="tNo">Lead 1/13</span><span id="score" style="font-weight:bold">0-0 Pend:0</span><span id="turn">Turn:-</span></div>
+<div id="voiceFeed"></div>
+<div style="font-size:11px;margin-top:6px;opacity:0.9">CENTER</div><div id="center"></div><hr style="border:2px solid gold;margin:8px 2px"><div style="font-size:11px;opacity:0.9">YOUR CARDS</div><div id="hand"></div><div style="background:#000a;margin-top:8px;padding:4px;border-radius:6px"><div style="font-size:10px">Last Trick:</div><div id="lastHand"></div></div>
+<div id="banner" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000d;z-index:99;align-items:center;justify-content:center;flex-direction:column"><div style="background:white;color:black;padding:20px;border-radius:16px;text-align:center;max-width:84%"><div id="bannerEmoji" style="font-size:46px">🎉</div><div id="bannerTitle" style="font-size:18px;font-weight:bold;margin:6px 0"></div><div id="bannerScore" style="font-size:13px;white-space:pre-line"></div></div></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let socket=io(); let mySeat=null, game=null, myRoomId=null, isSpectator=false, isOwner=false;
+let orderMap={'♠':0,'♥':1,'♦':2,'♣':3};
+let playerId=localStorage.getItem('playerId')||('P'+Math.random().toString(36).slice(2,7)); localStorage.setItem('playerId',playerId);
+function setRang(s){ socket.emit('chooseRang',s); }
+function playCard(i){ if(isSpectator) return; socket.emit('playCard',i); }
+function doAuth(){ let pass=document.getElementById('sitePass').value; let name=document.getElementById('playerName').value||'Player'+Math.floor(Math.random()*100); localStorage.setItem('playerName',name); localStorage.setItem('sitePass',pass); socket.emit('auth',{sitePass:pass,playerId,name}); }
+socket.on('authOk',()=>{ document.getElementById('lobbyMsg').innerText='Auth OK'; document.getElementById('roomList').style.display='block'; socket.emit('listRooms'); let qp=new URLSearchParams(location.search); if(qp.get('room')) setTimeout(()=>joinRoom(qp.get('room')),600); });
+socket.on('authFail',d=>{ document.getElementById('lobbyMsg').innerText='Auth FAIL: '+d.msg; });
+socket.on('roomList',list=>{ let div=document.getElementById('rooms'); div.innerHTML=''; list.forEach(r=>{ let b=document.createElement('div'); b.style.border='1px solid #ddd'; b.style.borderRadius='10px'; b.style.padding='8px'; b.style.margin='6px 0'; b.style.textAlign='left'; b.style.background='#fafafa'; let lock=r.hasPassword?'🔒':''; b.innerHTML=`<b>${r.name}</b> ${lock}<br><small>${r.humans}/${r.maxHumans} • ${r.score?r.score.join('-'):'0-0'}</small><div style="margin-top:6px"><button onclick="joinRoom('${r.id}')" style="background:gold">Join</button> <button onclick="joinRoom('${r.id}',true)" style="background:#222;color:white;font-size:11px">Spectate</button></div>`; div.appendChild(b); }); });
+function openCreateModal(){ document.getElementById('createModal').style.display='flex'; }
+function closeCreateModal(){ document.getElementById('createModal').style.display='none'; }
+function createCustomRoom(){ let name=document.getElementById('cName').value||'Room '+Math.floor(Math.random()*100); let password=document.getElementById('cPass').value||null; let maxHumans=parseInt(document.getElementById('cMax').value)||4; let allowSpectators=document.getElementById('cSpec').checked; socket.emit('createRoom',{name,password,maxHumans,allowSpectators}); closeCreateModal(); }
+function joinRoom(id,asSpec){ let pass=null; if(!asSpec){ let q=prompt('Room password? Leave empty if public'); if(q) pass=q; } socket.emit('requestJoinRoom',{roomId:id, password:pass, asSpectator:!!asSpec}); }
+socket.on('roomCreated',d=>{ showToast('Room created!'); joinRoom(d.roomId); });
+socket.on('youAre',d=>{ if(d.roomId){ myRoomId=d.roomId; isSpectator=!!d.isSpectator; isOwner=!!d.isOwner; document.getElementById('lobby').style.display='none'; document.getElementById('gameView').style.display='block'; document.getElementById('specBadge').style.display=isSpectator?'block':'none'; document.getElementById('ownerBar').style.display=isOwner?'block':'none'; history.replaceState({},'', '?room='+d.roomId); } else { myRoomId=null; document.getElementById('lobby').style.display='block'; document.getElementById('gameView').style.display='none'; socket.emit('listRooms'); } mySeat=d.seat; });
+socket.on('joinFail',d=>alert(d.msg));
+function leaveRoom(){ socket.emit('leaveRoom'); history.replaceState({},'', location.pathname); }
+socket.on('leftRoom',()=>{ document.getElementById('lobby').style.display='block'; document.getElementById('gameView').style.display='none'; document.getElementById('lobbyMsg').innerText='Left room'; myRoomId=null; isSpectator=false; isOwner=false; socket.emit('listRooms'); });
+function startGame(){ socket.emit('startGame'); }
+function inviteFriends(){ if(!myRoomId){ alert('Join a room first'); return; } let link=location.origin+'/?room='+myRoomId; navigator.clipboard.writeText(link).then(()=>{ showToast('Link copied! 📋'); document.getElementById('inviteBtn').innerText='✅ Copied!'; setTimeout(()=>document.getElementById('inviteBtn').innerText='📩 Invite',2000); }); }
+function shareWhatsApp(){ if(!myRoomId) return; let link=location.origin+'/?room='+myRoomId; let text=encodeURIComponent('Join my Rang game 🃏 '+link); window.open('https://wa.me/?text='+text,'_blank'); }
+function showToast(msg){ let t=document.getElementById('toast'); t.innerText=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',2500); }
+function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card'; let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div'); bot.innerText=game.seats[t.p]?.name||`P${t.p}`; bot.style.fontSize='9px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card'; d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[]; let sorted=myHand.map((c,i)=>({c,orig:i})).sort((a,b)=> orderMap[a.c.s]-orderMap[b.c.s] || b.c.o-a.c.o ); sorted.forEach(obj=>{ let d=document.createElement('div'); d.className='hcard'; d.innerText=obj.c.t; d.style.color=(obj.c.s=='♥'||obj.c.s=='♦')?'red':'black'; if(isSpectator || game.rang==='?'){ d.style.opacity='0.6'; d.style.pointerEvents='none'; } else { d.style.opacity=game.turn!==mySeat?'0.6':'1'; d.style.border=game.turn===mySeat?'2px solid gold':'1px solid #ccc'; d.onclick=()=>{ if(game.turn===mySeat) playCard(obj.orig); }; } h.appendChild(d); }); let lh=document.getElementById('lastHand'); lh.innerHTML=''; (game.lastTrick||[]).forEach(t=>{ let d=document.createElement('div'); d.className='card'; let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div'); bot.innerText=game.seats[t.p]?.name||`P${t.p}`; bot.style.fontSize='9px'; d.appendChild(top); d.appendChild(bot); lh.appendChild(d); }); let rp=document.getElementById('rangPicker'); if(game.rang==='?' && game.chooser===mySeat && !isSpectator) rp.style.display='block'; else rp.style.display='none'; }
+socket.on('forceRefresh',()=>{ console.log('forceRefresh clearing cache'); localStorage.removeItem('lastGameState'); if(window.gameState) window.gameState=null; document.querySelectorAll('.card').forEach(c=>c.remove()); });
+
+socket.on('gameState',g=>{ game=g; updateUI(); });
+socket.on('roundOver',d=>{ document.getElementById('banner').style.display='flex'; document.getElementById('bannerTitle').innerText=d.msg.split('|')[0]; document.getElementById('bannerScore').innerText=d.msg; setTimeout(()=>{ document.getElementById('banner').style.display='none'; },5000); });
+window.onload=()=>{ document.getElementById('playerName').value=localStorage.getItem('playerName')||''; document.getElementById('sitePass').value=localStorage.getItem('sitePass')||'rang2026'; }
+
+// === PUSH-TO-TALK VOICE MSG ===
+let mediaRecorder=null, audioChunks=[], isRecording=false;
+async function startRec(){
+ if(isRecording) return;
+ try{
+  let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  mediaRecorder=new MediaRecorder(stream);
+  audioChunks=[];
+  mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+  mediaRecorder.onstop=async()=>{
+   let blob=new Blob(audioChunks,{type:'audio/webm'});
+   if(blob.size<500){ showToast('Too short'); return; }
+   let reader=new FileReader();
+   reader.onloadend=()=>{
+     socket.emit('voice-message',{roomId:myRoomId, audio:reader.result, name:localStorage.getItem('playerName')||'Player', duration:Math.round(blob.size/1000)});
+     showToast('Voice sent 🔊');
+   };
+   reader.readAsDataURL(blob);
+   stream.getTracks().forEach(t=>t.stop());
+  };
+  mediaRecorder.start();
+  isRecording=true;
+  document.getElementById('recIndicator').style.display='block';
+  document.getElementById('micBtn').style.background='red';
+  document.getElementById('micBtn').innerText='🔴 Recording...';
+ }catch(e){ alert('Mic denied'); }
+}
+function stopRec(){
+ if(!isRecording || !mediaRecorder) return;
+ mediaRecorder.stop();
+ isRecording=false;
+ document.getElementById('recIndicator').style.display='none';
+ document.getElementById('micBtn').style.background='#444';
+ document.getElementById('micBtn').innerText='🎙️ Hold to Talk';
+}
+socket.on('voice-message',d=>{
+ let feed=document.getElementById('voiceFeed');
+ let div=document.createElement('div'); div.className='voiceMsg';
+ let audio=document.createElement('audio'); audio.controls=true; audio.src=d.audio; audio.style.height='28px'; audio.style.maxWidth='180px';
+ let label=document.createElement('span'); label.innerText=`${d.name}: `;
+ div.appendChild(label); div.appendChild(audio);
+ feed.appendChild(div);
+ feed.scrollTop=feed.scrollHeight;
+ // auto play if you want: audio.play();
+});
+</script>
+</body>
+</html>
