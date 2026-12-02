@@ -219,24 +219,7 @@ function checkBot(room){
 function autoPickRang(room,c){let g=room.game;if(!g||g.rang!=='?') return;let cnt={};suits.forEach(s=>cnt[s]=0);g.hands[c].forEach(x=>cnt[x.s]++);let best='♠',mx=-1;suits.forEach(s=>{if(cnt[s]>mx){mx=cnt[s];best=s;}});g.rang=best;g.rangChooserName=room.seats[c]?.name||`P${c}`;g.msg=`${g.rangChooserName} (P${c}) picked Rang ${best}. All have 13 cards.`;dealRemaining(room);broadcastGameState(room);setTimeout(()=>checkBot(room),900);}
 function getRoomList(){return Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]}));}
 function cleanupRoomIfEmpty(room){if(!room) return;if(hasHuman(room)||room.spectators.length>0) return;if(room.id==='GAMEROOM1'||room.id==='GAMEROOM2'||room.id==='bilal-lounge'||room.id==='c8'){room.seats=[null,null,null,null];resetGame(room);broadcastGameState(room);return;}delete rooms[room.id];io.emit('roomList',getRoomList());}
-function processQueuedPlayers(room){
- if(!room||!room.queue.length) return;
- let seatOrder=[0,2,3,1];
- for(let q of [...room.queue]){
-  let idx=-1;
-  for(let si of seatOrder){
-    if(!room.seats[si] || room.seats[si].isBot || room.seats[si].takenOver || room.seats[si].disconnectedAt){idx=si;break;}
-  }
-  if(idx>=0){
-   let oldSocket=room.seats[idx]?.socketId;
-   room.seats[idx]={playerId:q.playerId,name:q.name,isBot:false,socketId:q.socketId,takenOver:false,disconnectedAt:null};
-   room.queue=room.queue.filter(x=>x.playerId!==q.playerId);
-   LOG(`Queue promote ${q.name} -> seat ${idx} in ${room.id}`);
-   // Notify new player
-   io.to(q.socketId).emit('youAre',{roomId:room.id,seat:idx,isSpectator:false});
-  }else break;
- }
-}
+function processQueuedPlayers(room){ return; }
 
 io.on('connection',socket=>{
 LOG('conn '+socket.id);
@@ -321,15 +304,10 @@ socket.on('requestJoinRoom',data=>{
  }else{
    gameInProgress = room.game && room.game.rang!=='?' && !room.game.gameOver; // default same for now
  }
- if(seatIdx===-1 || gameInProgress){
-  // Queue if game in progress or no seat
-  if(!room.queue.find(q=>q.playerId===pid)){
-    room.queue.push({playerId:pid,name,socketId:socket.id,joinedAt:Date.now()});
-    LOG(`Queued ${name} for ${room.id} queue=${room.queue.length}`);
-  }
+ if(seatIdx===-1){
   socket.join(room.id); socket.data.roomId=room.id;
-  socket.emit('youAre',{roomId:room.id,seat:null,isSpectator:true,queued:true,position:room.queue.findIndex(q=>q.playerId===pid)+1});
-  socket.emit('queued',{position:room.queue.findIndex(q=>q.playerId===pid)+1});
+  socket.emit('youAre',{roomId:room.id,seat:null,isSpectator:true,queued:false});
+  LOG(`Spectator ${name} -> ${room.id} full`);
   broadcastGameState(room);return;
  }
  room.seats[seatIdx]={playerId:pid,name,socketId:socket.id,isBot:false,takenOver:false,disconnectedAt:null};
