@@ -5,6 +5,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"><title>Rang - Multiplayer</title>
 <style>
 body{ background:#0d5a2a; color:white; font-family:Arial; margin:0; text-align:center; padding:6px; }
+/* FIX: block Google lens/search on long press */
+.card, .card * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  touch-action: manipulation;
+}
+img, .card img {
+  pointer-events: none;
+}
 .card{ background:white; color:black; border-radius:14px; padding:14px; margin:10px auto; max-width:380px; box-shadow:0 4px 12px #0006; }
 button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cursor:pointer; user-select:none; }
 #gameView{ display:none; }
@@ -24,6 +35,10 @@ button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cu
 #recIndicator{ display:none; background:#a00; color:white; padding:8px; border-radius:20px; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:400; font-weight:bold; animation:pulse 1s infinite; }
 @keyframes pulse{ 0%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.1)} 100%{transform:translate(-50%,-50%) scale(1)} }
 </style>
+<style> * { -webkit-user-drag: none; } </style>
+<script>
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
 </head>
 <body>
 <div id="toast">Link copied!</div>
