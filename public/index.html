@@ -154,5 +154,90 @@ socket.on('voice-message',d=>{
  // auto play if you want: audio.play();
 });
 </script>
+
+<script>
+// BACK-BUTTON-LOBBY-LOGIN - phone back: game->lobby->login
+(function(){
+  let cur='login';
+  function isGameVisible(){
+    let el=document.getElementById('gameView')||document.querySelector('[id*=game]');
+    if(!el) return cur==='game';
+    return !el.classList.contains('hidden') && el.style.display!=='none' && el.offsetParent!==null;
+  }
+  function isLobbyVisible(){
+    let el=document.getElementById('lobbyView')||document.querySelector('[id*=lobby]');
+    if(!el) return cur==='lobby';
+    return !el.classList.contains('hidden') && el.style.display!=='none' && el.offsetParent!==null;
+  }
+  function push(v){
+    if(cur===v) return;
+    cur=v;
+    try{ history.pushState({view:v},'', '#'+v); }catch(e){}
+    console.log('push view',v);
+  }
+  function goLobby(){
+    try{ if(typeof leaveRoom==='function') leaveRoom(); else if(window.socket) socket.emit('leaveRoom'); }catch(e){}
+    // Try to show lobby if functions exist
+    try{ if(typeof showLobby==='function') showLobby(); }catch(e){}
+    // Fallback: hide game, show lobby/login via DOM
+    let gv=document.getElementById('gameView'); if(gv){ gv.classList.add('hidden'); gv.style.display='none'; }
+    let lv=document.getElementById('lobbyView'); if(lv){ lv.classList.remove('hidden'); lv.style.display=''; }
+    cur='lobby';
+  }
+  function goLogin(){
+    try{ if(typeof showLogin==='function') showLogin(); }catch(e){}
+    let lv=document.getElementById('lobbyView'); if(lv){ lv.classList.add('hidden'); lv.style.display='none'; }
+    let login=document.getElementById('loginView'); if(login){ login.classList.remove('hidden'); login.style.display=''; }
+    cur='login';
+  }
+  // init history
+  try{ history.replaceState({view:'login'},'','#login'); }catch(e){}
+  
+  window.addEventListener('popstate', (e)=>{
+    let v=e.state?e.state.view:null;
+    console.log('popstate',v,cur);
+    if(cur==='game'){
+      goLobby();
+      // push lobby so next back goes to login, not exit
+      try{ history.pushState({view:'lobby'},'','#lobby'); }catch(e){}
+      e.preventDefault && e.preventDefault();
+      return;
+    }
+    if(cur==='lobby'){
+      goLogin();
+      try{ history.pushState({view:'login'},'','#login'); }catch(e){}
+      return;
+    }
+    // if login and back, allow browser to exit/minimize
+  });
+
+  // Hook into game flow - detect view changes every 500ms
+  setInterval(()=>{
+    if(isGameVisible() && cur!=='game'){ cur='game'; push('game'); }
+    else if(!isGameVisible() && isLobbyVisible() && cur!=='lobby'){ cur='lobby'; }
+  },500);
+
+  // Also hook socket events if available
+  let hookSocket=()=>{
+    if(window.socket && !window.socket._backHooked){
+      window.socket._backHooked=true;
+      socket.on('joinedRoom',()=>{ push('game'); });
+      socket.on('youAre', (d)=>{ if(d && !d.isSpectator) push('game'); });
+      socket.on('roomList',()=>{ /* lobby list update */ });
+      socket.on('leftRoom',()=>{ cur='lobby'; push('lobby'); });
+    }
+  };
+  setInterval(hookSocket,1000);
+  hookSocket();
+
+  // Override show functions if they exist
+  setTimeout(()=>{
+    if(window.showLobby){ let o=window.showLobby; window.showLobby=function(){ let r=o.apply(this,arguments); if(cur!=='lobby') push('lobby'); return r; } }
+    if(window.showGame){ let o=window.showGame; window.showGame=function(){ let r=o.apply(this,arguments); push('game'); return r; } }
+    if(window.joinRoom){ let o=window.joinRoom; window.joinRoom=function(){ let r=o.apply(this,arguments); setTimeout(()=>push('game'),300); return r; } }
+  },1500);
+})();
+</script>
+
 </body>
 </html>

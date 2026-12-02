@@ -143,7 +143,7 @@ if(currentWin){let winners=playable.filter(c=>{let test=[...g.trick,{p:p,c:c}];r
 if(g.trick.length===0){let all=[...g.hands[p]];if(g.leadNo<12 && isScoringLeadAvailable(room) && g.aceScoringLeadBlocked[p]){all=all.filter(c=>c.o!==14);}if(g.lastScoringWinner===p && g.lastScoringLeadNo===g.leadNo-1 && g.pending===0){let unseenForLead=getUnseenCards(room,p);let protectedSuits=new Set();for(let suit of suits){let ownSuit=g.hands[p].filter(c=>c.s===suit);if(!ownSuit.length) continue;let ownHighest=Math.max(...ownSuit.map(c=>c.o));let otherHighest=Math.max(-Infinity,...unseenForLead.filter(c=>c.s===suit).map(c=>c.o));if(ownHighest>otherHighest) protectedSuits.add(suit);}let unprotected=g.hands[p].filter(c=>!protectedSuits.has(c.s));if(unprotected.length){let allowed=all.filter(c=>!protectedSuits.has(c.s));all=allowed.length?allowed:unprotected;}}let cnt={};suits.forEach(s=>cnt[s]=0);all.forEach(c=>cnt[c.s]++);let unseen=getUnseenCards(room,p);let threats=c=>unseen.filter(x=>x.s===c.s && x.o>c.o).length;let voidRisk=s=>{let opponents=[(p+1)%4,(p+3)%4];return opponents.filter(q=>g.knownVoids[q].has(s)).length;};let pickMiddle=cards=>[...cards].sort((a,b)=>{let sa=a.o*2-threats(a)*3-voidRisk(a.s)*6+Math.min(cnt[a.s],4);let sb=b.o*2-threats(b)*3-voidRisk(b.s)*6+Math.min(cnt[b.s],4);return sb-sa || b.o-a.o;})[0];let isChooser=(p===g.chooser);let hasAce=all.some(c=>c.s===g.rang && c.o===14);let hasKing=all.some(c=>c.s===g.rang && c.o===13);let hasQueen=all.some(c=>c.s===g.rang && c.o===12);let rangCards=all.filter(c=>c.s===g.rang);let scoringLead=isScoringLeadAvailable(room);if(isChooser && g.leadNo===1 && !hasAce){if(hasKing && hasQueen){let ordinary=getWeakestOrdinaryOpening(room,all);if(ordinary){playCardInternal(room,p,g.hands[p].indexOf(ordinary),'chooser KQ ordinary');return;}}else{let medium=rangCards.filter(c=>c.o>=7 && c.o<=9).sort((a,b)=>b.o-a.o)[0];if(medium){playCardInternal(room,p,g.hands[p].indexOf(medium),'chooser medium');return;}let lower=rangCards.filter(c=>c.o<7).sort((a,b)=>b.o-a.o)[0];if(!lower){let safe=rangCards.filter(c=>c.o<12).sort((a,b)=>b.o-b.o)[0];lower=safe||[...rangCards].sort((a,b)=>a.o-b.o)[0];}if(lower){playCardInternal(room,p,g.hands[p].indexOf(lower),'chooser lower');return;}}}if(g.leadNo===2 && g.lastTrickWinner===p){let lead2Candidates=[];for(let suit of suits){if(suit===g.rang) continue;let suitCards=g.hands[p].filter(c=>c.s===suit).sort((a,b)=>b.o-a.o);let holdsSuitAce=suitCards.some(c=>c.o===14);let suitAcePlayed=g.cardHistory.some(h=>h.card.s===suit && h.card.o===14);if(!holdsSuitAce && !suitAcePlayed && suitCards.length>=2){lead2Candidates.push(suitCards[1]);}}if(lead2Candidates.length){let chosen=pickMiddle(lead2Candidates);if(chosen){playCardInternal(room,p,g.hands[p].indexOf(chosen),'lead2 preserve ace');return;}}let nonAce=all.filter(c=>c.o!==14);if(nonAce.length){let ordinaryNonAce=nonAce.filter(c=>c.s!==g.rang);let fallbackPool=ordinaryNonAce.length?ordinaryNonAce:nonAce;let chosen=pickMiddle(fallbackPool);if(chosen){playCardInternal(room,p,g.hands[p].indexOf(chosen),'lead2 non-ace');return;}}}let chooserPartnerOpenedRang = p === (g.chooser + 2) % 4 && g.cardHistory.some(h => h.trickNo === 1 && h.player === g.chooser && h.card.s === g.rang);if(chooserPartnerOpenedRang && rangCards.length){let hasAceOfRang=rangCards.some(c=>c.o===14);let rangAceWasPlayed=g.cardHistory.some(h=>h.card.s===g.rang && h.card.o===14);let rangKingWasPlayed=g.cardHistory.some(h=>h.card.s===g.rang && h.card.o===13);if(hasAceOfRang){let lowerRang=rangCards.filter(c=>c.o!==14).sort((a,b)=>a.o-b.o)[0];if(lowerRang){playCardInternal(room,p,g.hands[p].indexOf(lowerRang),'partner opened rang has Ace');return;}}else{let safeHigh=null;if(rangAceWasPlayed){safeHigh=rangCards.find(c=>c.o===13)||null;if(!safeHigh && rangKingWasPlayed) safeHigh=rangCards.find(c=>c.o===12)||null;}if(safeHigh){playCardInternal(room,p,g.hands[p].indexOf(safeHigh),'partner opened safe high');return;}let middle=rangCards.filter(c=>c.o>=7 && c.o<=10).sort((a,b)=>b.o-a.o)[0];if(middle){playCardInternal(room,p,g.hands[p].indexOf(middle),'partner opened middle');return;}let reserve=rangCards.filter(c=>c.o<12).sort((a,b)=>b.o-a.o)[0];if(reserve){playCardInternal(room,p,g.hands[p].indexOf(reserve),'partner opened reserve');return;}}}let leadInference=inferOpponentCards(room,p,500);if(g.lastScoringWinner===p && g.lastScoringLeadNo===g.leadNo-1 && g.pending===0){let drawLead=getMiddleLeadToDrawOpponentTop(room,all,p,leadInference);if(drawLead){playCardInternal(room,p,g.hands[p].indexOf(drawLead),'draw top');return;}}if(!scoringLead){let pressureLead=getAcePressureLead(room,all,p,leadInference);if(pressureLead){playCardInternal(room,p,g.hands[p].indexOf(pressureLead),'ace pressure');return;}}if(g.leadNo===12 && all.length===2 && hasAce && rangCards.length===1){let finalAce=rangCards[0];let other=all.find(c=>c!==finalAce);if(other){playCardInternal(room,p,g.hands[p].indexOf(other),'lead12 preserve ace');return;}}if(g.leadNo===1){let ordinarySuits=suits.filter(s=>s!==g.rang && all.some(c=>c.s===s));let suitsWithoutAce=ordinarySuits.filter(s=>!all.some(c=>c.s===s && c.o===14));let candidates=suitsWithoutAce.length?suitsWithoutAce:ordinarySuits;if(candidates.length){let chosenSuit=[...candidates].sort((a,b)=>{let ca=cnt[a], cb=cnt[b];let highA=all.filter(c=>c.s===a && c.o>=12).length;let highB=all.filter(c=>c.s===b && c.o>=12).length;let threatA=unseen.filter(c=>c.s===a && c.o>Math.max(...all.filter(x=>x.s===a).map(x=>x.o))).length;let threatB=unseen.filter(c=>c.s===b && c.o>Math.max(...all.filter(x=>x.s===b).map(x=>x.o))).length;return ca-cb || highA-highB || threatA-threatB || suits.indexOf(a)-suits.indexOf(b);})[0];let openingCard=all.filter(c=>c.s===chosenSuit).sort((a,b)=>a.o-b.o)[0];if(openingCard){playCardInternal(room,p,g.hands[p].indexOf(openingCard),'opening lead');return;}}}let suitableOrdinaryScoringCard=all.some(c=> c.s!==g.rang && threats(c)===0 && voidRisk(c.s)===0 );if(scoringLead && hasAce && g.leadNo!==12 && !suitableOrdinaryScoringCard){let rangAce=rangCards.find(c=>c.o===14);if(rangAce){playCardInternal(room,p,g.hands[p].indexOf(rangAce),'scoring ace');return;}}if(scoringLead && isChooser && g.leadNo>1 && !hasAce && hasKing && hasQueen){let king=rangCards.find(c=>c.o===13);if(king){playCardInternal(room,p,g.hands[p].indexOf(king),'chooser scoring K');return;}}let ordinaryLeadPool=all.filter(c=>c.s!==g.rang);let forwardLead=chooseForwardLookingCard(room,p,ordinaryLeadPool.length?ordinaryLeadPool:all,inference);if(forwardLead){playCardInternal(room,p,g.hands[p].indexOf(forwardLead),'forward lead');return;}if(scoringLead){let ordinary=all.filter(c=>c.s!==g.rang);let pool=ordinary.length?ordinary:all;let high=[...pool].sort((a,b)=>{let sa=a.o*2+Math.min(cnt[a.s],4)*2-threats(a)*2-voidRisk(a.s)*3;let sb=b.o*2+Math.min(cnt[b.s],4)*2-threats(b)*2-voidRisk(b.s)*3;return sb-sa || b.o-a.o;})[0];playCardInternal(room,p,g.hands[p].indexOf(high),'scoring high');return;}let ordinary=all.filter(c=>c.s!==g.rang);if(ordinary.length){let middle=ordinary.filter(c=>c.o>=8 && c.o<=12);if(!middle.length) middle=ordinary.filter(c=>c.o<14);if(!middle.length) middle=ordinary;playCardInternal(room,p,g.hands[p].indexOf(pickMiddle(middle)),'middle fallback');return;}let nonAce=rangCards.filter(c=>c.o!==14);let rangLead=nonAce.length ? [...nonAce].sort((a,b)=>a.o-b.o)[0] : [...rangCards].sort((a,b)=>a.o-b.o)[0];playCardInternal(room,p,g.hands[p].indexOf(rangLead||all[0]),'rang fallback');return;}
 let low=[...playable].sort((a,b)=>a.o-b.o)[0];playCardInternal(room,p,g.hands[p].indexOf(low),'lowest follow');
 }
-function playCardInternal(room,p,idx,reason=''){let g=room.game;if(!g||g.gameOver) return;let card=g.hands[p][idx];if(!card) return;let led=g.trick.length?g.trick[0].c.s:card.s;if(g.trick.length && card.s!==led) g.knownVoids[p].add(led);g.cardHistory.push({trickNo:g.leadNo,player:p,card:{...card},ledSuit:led,playType: card.s!==led ? (card.s===g.rang?'cut':'discard') : 'follow'});g.trick.push({p,c:card});g.hands[p].splice(idx,1);g.turn=(g.turn+1)%4;g.lastActivity=Date.now();g.turnStart=Date.now();broadcastGameState(room);if(g.trick.length===4) setTimeout(()=>endTrick(room),1200);else setTimeout(()=>checkBot(room),700);}
+function playCardInternal(room,p,idx,reason=''){let g=room.game;if(!g||g.gameOver) return;let card=g.hands[p][idx];if(!card) return;let led=g.trick.length?g.trick[0].c.s:card.s;if(g.trick.length && card.s!==led) g.knownVoids[p].add(led);g.cardHistory.push({trickNo:g.leadNo,player:p,card:{...card},ledSuit:led,playType: card.s!==led ? (card.s===g.rang?'cut':'discard') : 'follow'});g.trick.push({p,c:card});g.hands[p].splice(idx,1);g.turn=(g.turn+1)%4;g.lastActivity=Date.now();g.turnStart=Date.now();broadcastGameState(room);if(g.trick.length===4) setTimeout(()=>endTrick(room),1500);else setTimeout(()=>checkBot(room),900);}
 function endTrick(room){
 let g=room.game;if(!g||g.trick.length!==4) return;let leadWasScoring=RangRules.isScoringLead({leadNo:g.leadNo,firstDone:g.firstDone,pending:g.pending});let leadStarter=g.trick[0].p;let leadStartedWithAce=g.trick[0].c.o===14;let winner=RangRules.getTrickWinner(g.trick,g.rang);if(!leadWasScoring && leadStartedWithAce && winner.p===leadStarter) g.aceScoringLeadBlocked[leadStarter]=true;g.lastTrickWinner=winner.p;g.lastTrick=[...g.trick];g.pending++;if(winner.p!==g.leadOwner){g.msg=`CUT by P${winner.p} (${room.seats[winner.p]?.name||'BOT'})! Pend=${g.pending} Adv to P${winner.p}`;g.leadOwner=winner.p;g.leadNo++;g.trick=[];g.turn=winner.p;}else{let need=RangRules.requiredPending({leadNo:g.leadNo,firstDone:g.firstDone});if(g.pending>=need){let pts=g.pending;let tm=winner.p%2===0?0:1;g.teamScore[tm]+=pts;g.lastScoringWinner=winner.p;g.lastScoringLeadNo=g.leadNo;g.msg=`P${winner.p} WINS unopposed! ${pts} leads => +${pts} => ${g.teamScore[0]}-${g.teamScore[1]}`;g.pending=0;g.firstDone=true;g.leadNo++;g.leadOwner=winner.p;g.trick=[];g.turn=winner.p;}else{g.msg=`P${winner.p} own win Pend=${g.pending} need=${need} No count`;g.leadNo++;g.trick=[];g.turn=winner.p;}}
 g.lastActivity=Date.now();g.turnStart=Date.now();
@@ -179,8 +179,9 @@ setTimeout(()=>{
  io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]})));
  if(rooms[room.id].game.rang==='?' && isSeatBot(rooms[room.id],rooms[room.id].game.chooser)) setTimeout(()=>autoPickRang(rooms[room.id],rooms[room.id].game.chooser),900);
 },5000);return;}
-broadcastGameState(room);if(!g.gameOver) setTimeout(()=>checkBot(room),700);
+broadcastGameState(room);if(!g.gameOver) setTimeout(()=>checkBot(room),900);
 }
+let idleTimers={};
 function checkBot(room){
  if(!room.game||room.game.rang==='?'||room.game.gameOver) return;
  if(room.game.trick.length===4){endTrick(room);return;}
@@ -189,15 +190,33 @@ function checkBot(room){
  if(!seat || seat.isBot || seat.takenOver || seat.disconnectedAt){
    botPlay(room); return;
  }
+ // human turn - schedule idle takeover only once
  let idle=Date.now()-room.game.turnStart;
- if(idle>=30000){
+ let left=30000-idle;
+ if(left<=0){
    LOG(`30s idle P${p} -> instant bot`);
    seat.takenOver=true;
    io.to(room.id).emit('botTakeover',{seat:p,name:seat.name});
    botPlay(room);
+   return;
  }
+ if(idleTimers[room.id]) clearTimeout(idleTimers[room.id]);
+ idleTimers[room.id]=setTimeout(()=>{ 
+   if(!rooms[room.id]||!rooms[room.id].game) return;
+   let s=rooms[room.id].seats[rooms[room.id].game.turn];
+   if(s && !s.isBot && !s.takenOver && !s.disconnectedAt){
+     let stillIdle=Date.now()-rooms[room.id].game.turnStart;
+     if(stillIdle>=30000){
+       LOG(`30s idle timeout P${rooms[room.id].game.turn} -> bot`);
+       s.takenOver=true;
+       io.to(room.id).emit('botTakeover',{seat:rooms[room.id].game.turn,name:s.name});
+       botPlay(rooms[room.id]);
+     }
+   }
+ }, left+100);
 }
-function autoPickRang(room,c){let g=room.game;if(!g||g.rang!=='?') return;let cnt={};suits.forEach(s=>cnt[s]=0);g.hands[c].forEach(x=>cnt[x.s]++);let best='♠',mx=-1;suits.forEach(s=>{if(cnt[s]>mx){mx=cnt[s];best=s;}});g.rang=best;g.rangChooserName=room.seats[c]?.name||`P${c}`;g.msg=`${g.rangChooserName} (P${c}) picked Rang ${best}. All have 13 cards.`;dealRemaining(room);broadcastGameState(room);setTimeout(()=>checkBot(room),700);}
+
+function autoPickRang(room,c){let g=room.game;if(!g||g.rang!=='?') return;let cnt={};suits.forEach(s=>cnt[s]=0);g.hands[c].forEach(x=>cnt[x.s]++);let best='♠',mx=-1;suits.forEach(s=>{if(cnt[s]>mx){mx=cnt[s];best=s;}});g.rang=best;g.rangChooserName=room.seats[c]?.name||`P${c}`;g.msg=`${g.rangChooserName} (P${c}) picked Rang ${best}. All have 13 cards.`;dealRemaining(room);broadcastGameState(room);setTimeout(()=>checkBot(room),900);}
 function getRoomList(){return Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]}));}
 function cleanupRoomIfEmpty(room){if(!room) return;if(hasHuman(room)||room.spectators.length>0) return;if(room.id==='GAMEROOM1'||room.id==='GAMEROOM2'||room.id==='bilal-lounge'||room.id==='c8'){room.seats=[null,null,null,null];resetGame(room);broadcastGameState(room);return;}delete rooms[room.id];io.emit('roomList',getRoomList());}
 function processQueuedPlayers(room){
@@ -322,7 +341,7 @@ socket.on('requestJoinRoom',data=>{
  // CUSTOM ROOMS: don't auto-start, wait for owner Start button
  if(!room.isCustom){
    if(room.game.rang==='?' && isSeatBot(room,room.game.chooser)) setTimeout(()=>autoPickRang(room,room.game.chooser),900);
-   else setTimeout(()=>checkBot(room),700);
+   else setTimeout(()=>checkBot(room),900);
  }
 });
 socket.on('chooseRang',rang=>{
@@ -330,7 +349,7 @@ socket.on('chooseRang',rang=>{
  let seat=socket.data.seat; if(room.game.chooser!==seat) return; if(room.game.rang!=='?') return; if(!suits.includes(rang)) return;
  room.game.rang=rang; room.game.rangChooserName=room.seats[seat]?.name||`P${seat}`;
  room.game.msg=`${room.game.rangChooserName} picked Rang ${rang}. All have 13 cards.`;
- dealRemaining(room); broadcastGameState(room); setTimeout(()=>checkBot(room),700);
+ dealRemaining(room); broadcastGameState(room); setTimeout(()=>checkBot(room),900);
 });
 socket.on('playCard',idx=>{
  let room=rooms[socket.data.roomId]; if(!room||!room.game) return;
