@@ -60,7 +60,6 @@ socket.on('roomList',list=>{ let div=document.getElementById('rooms'); div.inner
 function openCreateModal(){ document.getElementById('createModal').style.display='flex'; }
 function closeCreateModal(){ document.getElementById('createModal').style.display='none'; }
 function createCustomRoom(){ let name=document.getElementById('cName').value||'Room '+Math.floor(Math.random()*100); let maxHumans=parseInt(document.getElementById('cMax').value)||4; let allowSpectators=document.getElementById('cSpec').checked; socket.emit('createRoom',{name,maxHumans,allowSpectators}); closeCreateModal(); }
-function joinRoom(id,asSpec){ socket.emit('requestJoinRoom',{roomId:id, asSpectator:!!asSpec}); }
 socket.on('roomCreated',d=>{ showToast('Room created!'); joinRoom(d.roomId); });
 socket.on('youAre',d=>{ if(d.roomId){ myRoomId=d.roomId; isSpectator=!!d.isSpectator; isOwner=!!d.isOwner; document.getElementById('lobby').style.display='none'; document.getElementById('gameView').style.display='block'; document.getElementById('specBadge').style.display=isSpectator?'block':'none'; document.getElementById('ownerBar').style.display=isOwner?'block':'none'; history.replaceState({},'', '?room='+d.roomId); } else { myRoomId=null; document.getElementById('lobby').style.display='block'; document.getElementById('gameView').style.display='none'; socket.emit('listRooms'); } mySeat=d.seat; });
 socket.on('joinFail',d=>alert(d.msg));
@@ -70,6 +69,20 @@ function startGame(){ socket.emit('startGame'); }
 function inviteFriends(){ if(!myRoomId){ alert('Join a room first'); return; } let link=location.origin+'/?room='+myRoomId; navigator.clipboard.writeText(link).then(()=>{ showToast('Link copied! 📋'); document.getElementById('inviteBtn').innerText='✅ Copied!'; setTimeout(()=>document.getElementById('inviteBtn').innerText='📩 Invite',2000); }); }
 function shareWhatsApp(){ if(!myRoomId) return; let link=location.origin+'/?room='+myRoomId; let text=encodeURIComponent('Join my Rang game 🃏 '+link); window.open('https://wa.me/?text='+text,'_blank'); }
 function showToast(msg){ let t=document.getElementById('toast'); t.innerText=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',2500); }
+function joinRoom(id,asSpec){
+  let pw=null;
+  if(id==='bilal-lounge' || id==='c8'){
+    pw=prompt("Enter password for "+id+":");
+    if(pw===null) return;
+  }
+  socket.emit('requestJoinRoom',{roomId:id, asSpectator:!!asSpec, password:pw});
+}
+socket.on('needPassword', d=>{
+  let pw=prompt('Wrong password! Enter password for '+d.roomName);
+  if(pw) socket.emit('requestJoinRoom',{roomId:d.roomId, password:pw});
+});
+socket.on('errorMsg', m=>{ alert(m); });
+
 function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card'; let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div'); bot.innerText=game.seats[t.p]?.name||`P${t.p}`; bot.style.fontSize='9px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card'; d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[]; 
 let groups={'♠':[],'♥':[],'♦':[],'♣':[]};
 myHand.forEach((c,i)=>{ if(groups[c.s]) groups[c.s].push({c,orig:i}); });

@@ -12,6 +12,44 @@ const suits=['♠','♥','♦','♣'];
 const vals=['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
 const order={'A':14,'K':13,'Q':12,'J':11,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2};
 let rooms={};
+// --- PERMANENT PASSWORD ROOMS (only these 2) ---
+rooms['bilal-lounge'] = {
+  id:'bilal-lounge',
+  name:"Bilal' Lounge",
+  password:'bodla',
+  hasPassword:true,
+  maxHumans:4,
+  allowSpectators:true,
+  inviteToken:'BILAL',
+  seats:[null,null,null,null],
+  spectators:[],
+  queue:[],
+  game:null,
+  created:Date.now(),
+  isCustom:true
+};
+rooms['c8'] = {
+  id:'c8',
+  name:'C8',
+  password:'friends',
+  hasPassword:true,
+  maxHumans:4,
+  allowSpectators:true,
+  inviteToken:'C8FRIEND',
+  seats:[null,null,null,null],
+  spectators:[],
+  queue:[],
+  game:null,
+  created:Date.now(),
+  isCustom:true
+};
+function ensurePresetGames(){
+  for(let id of ['bilal-lounge','c8']){
+    if(rooms[id] && !rooms[id].game) resetGame(rooms[id]);
+  }
+}
+ensurePresetGames();
+
 function LOG(m){console.log(new Date().toISOString(),m);}
 function makeId(){return Math.random().toString(36).substring(2,8).toUpperCase();}
 const RangRules=Object.freeze({
@@ -161,7 +199,7 @@ function checkBot(room){
 }
 function autoPickRang(room,c){let g=room.game;if(!g||g.rang!=='?') return;let cnt={};suits.forEach(s=>cnt[s]=0);g.hands[c].forEach(x=>cnt[x.s]++);let best='♠',mx=-1;suits.forEach(s=>{if(cnt[s]>mx){mx=cnt[s];best=s;}});g.rang=best;g.rangChooserName=room.seats[c]?.name||`P${c}`;g.msg=`${g.rangChooserName} (P${c}) picked Rang ${best}. All have 13 cards.`;dealRemaining(room);broadcastGameState(room);setTimeout(()=>checkBot(room),700);}
 function getRoomList(){return Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]}));}
-function cleanupRoomIfEmpty(room){if(!room) return;if(hasHuman(room)||room.spectators.length>0) return;if(room.id==='GAMEROOM1'||room.id==='GAMEROOM2'){room.seats=[null,null,null,null];resetGame(room);broadcastGameState(room);return;}delete rooms[room.id];io.emit('roomList',getRoomList());}
+function cleanupRoomIfEmpty(room){if(!room) return;if(hasHuman(room)||room.spectators.length>0) return;if(room.id==='GAMEROOM1'||room.id==='GAMEROOM2'||room.id==='bilal-lounge'||room.id==='c8'){room.seats=[null,null,null,null];resetGame(room);broadcastGameState(room);return;}delete rooms[room.id];io.emit('roomList',getRoomList());}
 function processQueuedPlayers(room){
  if(!room||!room.queue.length) return;
  let seatOrder=[0,2,3,1];
@@ -216,6 +254,15 @@ socket.on('auth',d=>{
 socket.on('listRooms',()=>{socket.emit('roomList',getRoomList());});
 socket.on('requestJoinRoom',data=>{
  let room=rooms[data.roomId]; if(!room){socket.emit('authFail',{msg:'room not found'});return;}
+  // --- ONLY for bilal-lounge & c8 check password ---
+  if(room.password){
+    if(data.password !== room.password){
+      socket.emit('needPassword', {roomId: room.id, roomName: room.name});
+      socket.emit('errorMsg', 'Wrong password for '+room.name);
+      return;
+    }
+  }
+
  let pid=socket.data.playerId||makeId(); socket.data.playerId=pid;
  let name=socket.data.name||data.name||'Player';
  // Rejoin own seat first
