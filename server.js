@@ -264,8 +264,24 @@ socket.on('requestJoinRoom',data=>{
   }
 
  let pid=socket.data.playerId||makeId(); socket.data.playerId=pid;
- let name=socket.data.name||data.name||'Player';
- // Rejoin own seat first
+  let name=socket.data.name||data.name||'Player';
+  // --- SPECTATOR FIX: Join as spectator clicked ---
+  if(data.asSpectator){
+    if(!room.spectators.find(sp=>sp.playerId===pid)){
+      room.spectators.push({playerId:pid, name:name, socketId:socket.id});
+    } else {
+      room.spectators.forEach(sp=>{ if(sp.playerId===pid) sp.socketId=socket.id; });
+    }
+    socket.join(room.id);
+    socket.data.roomId=room.id;
+    socket.data.seat=null;
+    socket.emit('youAre',{roomId:room.id, seat:null, isSpectator:true, isOwner:false});
+    broadcastGameState(room);
+    io.emit('roomList',getRoomList());
+    LOG(`Spectator join ${name} -> ${room.id}`);
+    return;
+  }
+  // Rejoin own seat first
  let rejoinIdx=room.seats.findIndex(s=> s && s.playerId===pid);
  if(rejoinIdx!==-1){
    room.seats[rejoinIdx].socketId=socket.id;
