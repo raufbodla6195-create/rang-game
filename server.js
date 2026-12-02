@@ -169,7 +169,7 @@ setTimeout(()=>{
    LOG(`Room ${room.id} -> READY lobby`);
    broadcastGameState(rooms[room.id]);
    io.emit('roomList',Object.values(rooms).map(r=>({id:r.id,name:r.name,humans:r.seats.filter(s=>s&&!s.isBot&&!s.takenOver).length,maxHumans:r.maxHumans,hasPassword:false,score:r.game?r.game.teamScore:[0,0]})));
-   if(room.id!=='GAMEROOM1' && room.id!=='GAMEROOM2'){
+   if(room.id!=='GAMEROOM1' && room.id!=='GAMEROOM2' && room.id!=='bilal-lounge' && room.id!=='c8'){
      if(rooms[room.id].spectators.length===0) {delete rooms[room.id];LOG(`Room ${room.id} closed`);}
    }
    return;
@@ -353,15 +353,29 @@ socket.on('playCard',idx=>{
 });
 socket.on('leaveRoom',()=>{
  let roomId=socket.data.roomId; if(!roomId) return; let room=rooms[roomId]; if(!room) return;
- let seat=socket.data.seat; if(seat!==null&&room.seats[seat]){room.seats[seat]=null;LOG(`Leave ${roomId} seat ${seat}`);}
+ let seat=socket.data.seat;
+ let gameActive = room.game && room.game.rang!=='?' && !room.game.gameOver;
+ if(seat!==null&&room.seats[seat]){
+   if(gameActive){
+     room.seats[seat].takenOver=true;
+     room.seats[seat].socketId=null;
+     LOG(`Leave ${roomId} seat ${seat} during game -> bot takeover`);
+   } else {
+     room.seats[seat]=null;
+     LOG(`Leave ${roomId} seat ${seat}`);
+   }
+ }
  room.spectators=room.spectators.filter(s=>s.playerId!==socket.data.playerId);
  room.queue=room.queue.filter(q=>q.playerId!==socket.data.playerId);
  socket.leave(roomId); socket.data.roomId=null; socket.data.seat=null;
  socket.emit('leftRoom',{roomId});
  broadcastGameState(room);
  io.emit('roomList',getRoomList());
- cleanupRoomIfEmpty(room);
- if(room.game && !room.game.gameOver && seat!==null){setTimeout(()=>checkBot(room),400);}
+ if(gameActive){
+   if(seat!==null) setTimeout(()=>checkBot(room),400);
+ } else {
+   cleanupRoomIfEmpty(room);
+ }
 });
 socket.on('disconnect',()=>{
  let roomId=socket.data.roomId; if(!roomId) return; let room=rooms[roomId]; if(!room) return;
