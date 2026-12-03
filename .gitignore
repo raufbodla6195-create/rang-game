@@ -3,3 +3,12 @@ nohup.out
 GAMEROOM*
 *.log
 
+
+# backups - never push
+*.bak
+*.backup
+*.clean
+*.bak2
+*partner_bak
+rang-backups/
+backups/
