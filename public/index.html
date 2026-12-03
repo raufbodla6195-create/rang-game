@@ -2,7 +2,10 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"><title>Rang - Multiplayer</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Rang - Multiplayer</title>
 <style>
 body{ background:#0d5a2a; color:white; font-family:Arial; margin:0; text-align:center; padding:6px; }
 /* FIX: block Google lens/search on long press */
@@ -40,7 +43,7 @@ button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cu
 document.addEventListener('contextmenu', e => e.preventDefault());
 </script>
 </head>
-<body>
+<body class="notranslate">
 <div id="toast">Link copied!</div>
 <div id="recIndicator">🔴 Recording... release to send</div>
 <div id="lobby">
@@ -58,7 +61,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 <div id="msg">Connecting...</div>
 <div style="display:flex;justify-content:space-around;background:#0006;padding:5px;font-size:12px;border-radius:6px;margin:0 4px"><span id="tNo">Lead 1/13</span><span id="score" style="font-weight:bold">0-0 Pend:0</span><span id="turn">Turn:-</span></div>
 <div id="voiceFeed"></div>
-<div style="font-size:11px;margin-top:6px;opacity:0.9">CENTER</div><div id="center"></div><hr style="border:2px solid gold;margin:8px 2px"><div style="font-size:11px;opacity:0.9">YOUR CARDS</div><div id="hand"></div><div style="background:#000a;margin-top:8px;padding:4px;border-radius:6px"><div style="font-size:10px">Last Trick:</div><div id="lastHand"></div></div>
+<div style="font-size:11px;margin-top:6px;opacity:0.9">CENTER</div><div id="center"></div><hr style="border:2px solid gold;margin:8px 2px"><div style="font-size:11px;opacity:0.9">YOUR CARDS</div><div id="hand"></div><div style="background:#000a;margin-top:8px;padding:4px;border-radius:6px"><div style="font-size:11px">Last Trick</div><div id="lastHand"></div></div>
 <div id="banner" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000d;z-index:99;align-items:center;justify-content:center;flex-direction:column"><div style="background:white;color:black;padding:20px;border-radius:16px;text-align:center;max-width:84%"><div id="bannerEmoji" style="font-size:46px">🎉</div><div id="bannerTitle" style="font-size:18px;font-weight:bold;margin:6px 0"></div><div id="bannerScore" style="font-size:13px;white-space:pre-line"></div></div></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -98,7 +101,7 @@ socket.on('needPassword', d=>{
 });
 socket.on('errorMsg', m=>{ alert(m); });
 
-function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card'; let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div');let raw=game.seats[t.p]?.name||`P${t.p}`; bot.innerText=(t.p==2||raw=='P2')?'(p2)Partner':raw;bot.style.fontSize='14px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card'; d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[]; 
+function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card'; let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div');let raw=game.seats[t.p]?.name||`P${t.p}`; bot.innerText=(t.p==2||raw=='P2')?'Partner':raw;bot.style.fontSize='14px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card'; d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[]; 
 let groups={'♠':[],'♥':[],'♦':[],'♣':[]};
 myHand.forEach((c,i)=>{ if(groups[c.s]) groups[c.s].push({c,orig:i}); });
 ['♠','♥','♦','♣'].forEach(suit=>{
