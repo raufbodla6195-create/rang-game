@@ -9,12 +9,18 @@
 <style>
 body{ background:#0d5a2a; color:white; font-family:Arial; margin:0; text-align:center; padding:6px; }
 /* FIX: block Google lens/search on long press */
-.card, .card * {
+.card, .card *, .hcard, .hcard * {
   -webkit-user-select: none !important;
   user-select: none !important;
   -webkit-touch-callout: none !important;
   -webkit-tap-highlight-color: transparent !important;
+  -webkit-user-drag: none !important;
   touch-action: manipulation;
+}
+#hand, #center, #lastHand {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
 }
 img, .card img {
   pointer-events: none;
