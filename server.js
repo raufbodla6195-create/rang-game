@@ -101,7 +101,7 @@ g.turn=g.leadOwner;g.lastActivity=Date.now();g.turnStart=Date.now();
 }
 function getStateForRoom(room){
 let g=room.game;
-return {roomId:room.id,roomName:room.name,rang:g.rang,rangChooser:g.rangChooserName||`P${g.chooser}`,chooser:g.chooser,turn:g.turn,leadNo:g.leadNo,leadOwner:g.leadOwner,pending:g.pending,firstDone:g.firstDone,teamScore:g.teamScore,trick:g.trick,lastTrick:g.lastTrick,gameOver:g.gameOver,msg:g.msg,hands:g.hands,seats:room.seats.map(s=> s?{name:s.name,isBot:!!s.isBot,takenOver:!!s.takenOver,disconnected:!!s.disconnectedAt,playerId:s.playerId}:null),queue:room.queue.map(q=>q.name)};
+return {roomId:room.id,roomName:room.name,rang:g.rang,rangChooser:g.rangChooserName||`P${g.chooser}`,chooser:g.chooser,turn:g.turn,leadNo:g.leadNo,leadOwner:g.leadOwner,pending:g.pending,firstDone:g.firstDone,aceScoringLeadBlocked:g.aceScoringLeadBlocked,teamScore:g.teamScore,trick:g.trick,lastTrick:g.lastTrick,gameOver:g.gameOver,msg:g.msg,hands:g.hands,seats:room.seats.map(s=> s?{name:s.name,isBot:!!s.isBot,takenOver:!!s.takenOver,disconnected:!!s.disconnectedAt,playerId:s.playerId}:null),queue:room.queue.map(q=>q.name)};
 }
 function broadcastGameState(room){
 if(!room||!room.game) return;
@@ -332,7 +332,7 @@ socket.on('chooseRang',rang=>{
 socket.on('playCard',idx=>{
  let room=rooms[socket.data.roomId]; if(!room||!room.game) return;
  if(room.game.rang==='?'){socket.emit('playFail',{msg:'Rang not picked yet'});return;}
- let seat=socket.data.seat; if(seat===null||room.game.turn!==seat) return;
+ let seat=socket.data.seat; if(seat===null||room.game.turn!==seat){socket.emit('playFail',{msg:'Not your turn'});return;}
  let seatObj=room.seats[seat];
  if(seatObj && seatObj.takenOver){
    // Human came back and played - clear takeover
@@ -340,11 +340,11 @@ socket.on('playCard',idx=>{
    seatObj.disconnectedAt=null;
    LOG(`Human back P${seat} cleared takeover`);
  }
- let hand=room.game.hands[seat]; if(!hand||idx<0||idx>=hand.length) return;
+ let hand=room.game.hands[seat]; if(!hand||!Number.isInteger(idx)||idx<0||idx>=hand.length){socket.emit('playFail',{msg:'Invalid card'});return;}
  let led=room.game.trick.length?room.game.trick[0].c.s:null;
- if(led && hand.some(c=>c.s===led) && hand[idx].s!==led) return;
+ if(led && hand.some(c=>c.s===led) && hand[idx].s!==led){socket.emit('playFail',{msg:'You must follow suit'});return;}
  let scoring=RangRules.isScoringLead({leadNo:room.game.leadNo,firstDone:room.game.firstDone,pending:room.game.pending});
- if(room.game.trick.length===0 && room.game.leadNo<12 && scoring && room.game.aceScoringLeadBlocked[seat] && hand[idx].o===14) return;
+ if(room.game.trick.length===0 && room.game.leadNo<12 && scoring && room.game.aceScoringLeadBlocked[seat] && hand[idx].o===14){socket.emit('playFail',{msg:'Ace lead is blocked'});return;}
  if(scoring && room.game.aceScoringLeadBlocked[seat] && room.game.trick.length===0) room.game.aceScoringLeadBlocked[seat]=false;
  playCardInternal(room,seat,idx);
 });
