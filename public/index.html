@@ -33,7 +33,7 @@ button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cu
 #toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111; color:white; padding:12px 20px; border-radius:22px; font-size:13px; display:none; z-index:300; }
 #createModal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#000b; z-index:150; align-items:center; justify-content:center; }
 .topBar{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px; }
-#voiceFeed{ max-height:90px; overflow-y:auto; background:#0005; border-radius:8px; padding:4px; margin:4px; text-align:left; }
+#voiceFeed{display:none;}
 .voiceMsg{ background:white; color:black; border-radius:14px; padding:6px 10px; margin:4px 0; display:flex; align-items:center; gap:6px; font-size:12px; max-width:85%; }
 #recIndicator{ display:none; background:#a00; color:white; padding:8px; border-radius:20px; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:400; font-weight:bold; animation:pulse 1s infinite; }
 @keyframes pulse{ 0%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.1)} 100%{transform:translate(-50%,-50%) scale(1)} }
@@ -53,17 +53,18 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 </div>
 <div id="createModal" onclick="if(event.target==this) closeCreateModal()"><div class="card" style="max-width:360px;width:90%; text-align:left"><h3 style="text-align:center">Create Game Room</h3><label>Room Name</label><br><input id="cName" style="width:100%;padding:8px;border-radius:8px;margin:4px 0" placeholder="e.g. Lahore Night"><br><label>Max Players</label><br><select id="cMax" style="width:100%;padding:8px;border-radius:8px;margin:4px 0"><option value="4" selected>4 Players</option><option value="2">2 Players</option></select><br><label><input type="checkbox" id="cSpec" checked> Allow Spectators</label><br><br><button onclick="createCustomRoom()" style="background:gold;width:100%;padding:12px">Create Room</button><button onclick="closeCreateModal()" style="background:#ddd;width:100%;margin-top:6px">Cancel</button></div></div>
 <div id="gameView">
-<div style="margin:8px;text-align:center">
+<div class="topBar" style="display:flex;flex-wrap:nowrap;align-items:center;margin:8px 2px;gap:6px">
+<button id="inviteBtn" onclick="inviteFriends()" style="flex:1;background:#25D366;color:white;padding:11px 5px;border-radius:10px;border:none;font-weight:800;font-size:12px;white-space:nowrap">📩 Invite Friends</button>
 <button id="micBtn" type="button"
  onpointerdown="event.preventDefault();startRec()"
  onpointerup="stopRec()"
  onpointercancel="stopRec()"
  onpointerleave="stopRec()"
- style="background:#444;color:white;padding:12px 28px;border:0;border-radius:12px;font-size:15px;font-weight:bold;touch-action:none;user-select:none">
+ style="flex:1;background:#444;color:white;padding:11px 5px;border:0;border-radius:10px;font-size:12px;font-weight:bold;white-space:nowrap;touch-action:none;user-select:none">
 🎙️ Hold to Talk
 </button>
+<button onclick="leaveRoom()" style="flex:0 0 auto;background:#a00;color:white;padding:11px 10px;font-size:12px;white-space:nowrap">Leave</button>
 </div>
-<div class="topBar" style="display:none; display:flex;margin:10px;gap:20px"><button id="inviteBtn" onclick="inviteFriends()" style="flex:2;background:#25D366;color:white;padding:12px 20px;border-radius:12px;border:none;font-weight:800;width:100%;font-size:15px">Invite Friends via Link</button><button onclick="leaveRoom()" style="fkex:1; background:#a00;color:white">Leave Room</button></div>
 <div id="specBadge" style="display:none;background:orange;color:black;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:bold;margin:4px auto;max-width:200px">👁️ SPECTATING</div>
 <div id="ownerBar" style="display:none"><button onclick="startGame()" style="background:gold; padding:10px 20px; margin:6px">▶️ Start Game</button></div>
 <h1 id="rang">Loading...</h1>
@@ -171,15 +172,23 @@ function stopRec(){
  document.getElementById('micBtn').style.background='#444';
  document.getElementById('micBtn').innerText='🎙️ Hold to Talk';
 }
+let voiceQueue=[],voicePlaying=false;
+function playNextVoice(){
+ if(voicePlaying || !voiceQueue.length) return;
+ voicePlaying=true;
+ let item=voiceQueue.shift();
+ let audio=new Audio(item.audio);
+ audio.onended=()=>{voicePlaying=false;playNextVoice();};
+ audio.onerror=()=>{voicePlaying=false;playNextVoice();};
+ audio.play().catch(()=>{
+   voicePlaying=false;
+   showToast('Voice autoplay blocked by browser');
+   playNextVoice();
+ });
+}
 socket.on('voice-message',d=>{
- let feed=document.getElementById('voiceFeed');
- let div=document.createElement('div'); div.className='voiceMsg';
- let audio=document.createElement('audio'); audio.controls=true; audio.src=d.audio; audio.style.height='28px'; audio.style.maxWidth='180px';
- let label=document.createElement('span'); label.innerText=`${d.name}: `;
- div.appendChild(label); div.appendChild(audio);
- feed.appendChild(div);
- feed.scrollTop=feed.scrollHeight;
- // auto play if you want: audio.play();
+ voiceQueue.push({audio:d.audio});
+ playNextVoice();
 });
 </script>
 
