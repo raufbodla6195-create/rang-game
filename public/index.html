@@ -53,6 +53,16 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 </div>
 <div id="createModal" onclick="if(event.target==this) closeCreateModal()"><div class="card" style="max-width:360px;width:90%; text-align:left"><h3 style="text-align:center">Create Game Room</h3><label>Room Name</label><br><input id="cName" style="width:100%;padding:8px;border-radius:8px;margin:4px 0" placeholder="e.g. Lahore Night"><br><label>Max Players</label><br><select id="cMax" style="width:100%;padding:8px;border-radius:8px;margin:4px 0"><option value="4" selected>4 Players</option><option value="2">2 Players</option></select><br><label><input type="checkbox" id="cSpec" checked> Allow Spectators</label><br><br><button onclick="createCustomRoom()" style="background:gold;width:100%;padding:12px">Create Room</button><button onclick="closeCreateModal()" style="background:#ddd;width:100%;margin-top:6px">Cancel</button></div></div>
 <div id="gameView">
+<div style="margin:8px;text-align:center">
+<button id="micBtn" type="button"
+ onpointerdown="event.preventDefault();startRec()"
+ onpointerup="stopRec()"
+ onpointercancel="stopRec()"
+ onpointerleave="stopRec()"
+ style="background:#444;color:white;padding:12px 28px;border:0;border-radius:12px;font-size:15px;font-weight:bold;touch-action:none;user-select:none">
+🎙️ Hold to Talk
+</button>
+</div>
 <div class="topBar" style="display:none; display:flex;margin:10px;gap:20px"><button id="inviteBtn" onclick="inviteFriends()" style="flex:2;background:#25D366;color:white;padding:12px 20px;border-radius:12px;border:none;font-weight:800;width:100%;font-size:15px">Invite Friends via Link</button><button onclick="leaveRoom()" style="fkex:1; background:#a00;color:white">Leave Room</button></div>
 <div id="specBadge" style="display:none;background:orange;color:black;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:bold;margin:4px auto;max-width:200px">👁️ SPECTATING</div>
 <div id="ownerBar" style="display:none"><button onclick="startGame()" style="background:gold; padding:10px 20px; margin:6px">▶️ Start Game</button></div>
