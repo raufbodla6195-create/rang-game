@@ -146,9 +146,9 @@ let low=[...playable].sort((a,b)=>a.o-b.o)[0];playCardInternal(room,p,g.hands[p]
 function playCardInternal(room,p,idx,reason=''){let g=room.game;if(!g||g.gameOver) return;let card=g.hands[p][idx];if(!card) return;let led=g.trick.length?g.trick[0].c.s:card.s;if(g.trick.length && card.s!==led) g.knownVoids[p].add(led);g.cardHistory.push({trickNo:g.leadNo,player:p,card:{...card},ledSuit:led,playType: card.s!==led ? (card.s===g.rang?'cut':'discard') : 'follow'});g.trick.push({p,c:card});g.hands[p].splice(idx,1);g.turn=(g.turn+1)%4;g.lastActivity=Date.now();g.turnStart=Date.now();
 broadcastGameState(room);if(g.trick.length===4) setTimeout(()=>endTrick(room),1500);else setTimeout(()=>checkBot(room),900);}
 function endTrick(room){
-let g=room.game;if(!g||g.trick.length!==4) return;let leadWasScoring=RangRules.isScoringLead({leadNo:g.leadNo,firstDone:g.firstDone,pending:g.pending});let leadStarter=g.trick[0].p;let leadStartedWithAce=g.trick[0].c.o===14;let winner=RangRules.getTrickWinner(g.trick,g.rang);if(!leadWasScoring && leadStartedWithAce && winner.p===leadStarter) g.aceScoringLeadBlocked[leadStarter]=true;g.lastTrickWinner=winner.p;g.lastTrick=[...g.trick];g.pending++;if(winner.p!==g.leadOwner){g.msg=`CUT by P${winner.p} (${room.seats[winner.p]?.name||'BOT'})! Pend=${g.pending} Adv to P${winner.p}`;g.leadOwner=winner.p;g.leadNo++;g.trick=[];g.turn=winner.p;}else{let need=RangRules.requiredPending({leadNo:g.leadNo,firstDone:g.firstDone});if(g.pending>=need){let pts=g.pending;let tm=winner.p%2===0?0:1;g.teamScore[tm]+=pts;g.lastScoringWinner=winner.p;g.lastScoringLeadNo=g.leadNo;g.msg=`P${winner.p} WINS unopposed! ${pts} leads => +${pts} => ${g.teamScore[0]}-${g.teamScore[1]}`;g.pending=0;g.firstDone=true;g.leadNo++;g.leadOwner=winner.p;g.trick=[];g.turn=winner.p;}else{g.msg=`P${winner.p} own win Pend=${g.pending} need=${need} No count`;g.leadNo++;g.trick=[];g.turn=winner.p;}}
+let g=room.game;if(!g||g.trick.length!==4) return;let leadWasScoring=RangRules.isScoringLead({leadNo:g.leadNo,firstDone:g.firstDone,pending:g.pending});let leadStarter=g.trick[0].p;let leadStartedWithAce=g.trick[0].c.o===14;let winner=RangRules.getTrickWinner(g.trick,g.rang);if(!leadWasScoring && leadStartedWithAce && winner.p===leadStarter) g.aceScoringLeadBlocked[leadStarter]=true;g.lastTrickWinner=winner.p;g.lastTrick=[...g.trick];g.pending++;if(winner.p!==g.leadOwner){g.msg=`CUT by P${winner.p} (${room.seats[winner.p]?.name||'BOT'})! Pend=${g.pending} Adv to P${winner.p}`;g.leadOwner=winner.p;g.leadNo++;g.trick=[];g.turn=winner.p;}else{let need=RangRules.requiredPending({leadNo:g.leadNo,firstDone:g.firstDone});if(g.pending>=need){let pts=g.pending;let tm=winner.p%2===0?0:1;g.teamScore[tm]+=pts;io.to(room.id).emit('scoreAward',{team:tm,points:pts,score:[...g.teamScore]});g.lastScoringWinner=winner.p;g.lastScoringLeadNo=g.leadNo;g.msg=`P${winner.p} WINS unopposed! ${pts} leads => +${pts} => ${g.teamScore[0]}-${g.teamScore[1]}`;g.pending=0;g.firstDone=true;g.leadNo++;g.leadOwner=winner.p;g.trick=[];g.turn=winner.p;}else{g.msg=`P${winner.p} own win Pend=${g.pending} need=${need} No count`;g.leadNo++;g.trick=[];g.turn=winner.p;}}
 g.lastActivity=Date.now();g.turnStart=Date.now();
-if(g.leadNo>13){if(g.pending>0){let tm=g.leadOwner%2===0?0:1;g.teamScore[tm]+=g.pending;g.pending=0;}g.gameOver=true;let winTeam=g.teamScore[0]>g.teamScore[1]?0:1;let isWhiteWash=(g.teamScore[0]==13&&g.teamScore[1]==0)||(g.teamScore[1]==13&&g.teamScore[0]==0);let teamA=`${room.seats[0]?.name||'P0'}-${room.seats[2]?.name||'P2'}`;let teamB=`${room.seats[1]?.name||'P1'}-${room.seats[3]?.name||'P3'}`;if(isWhiteWash) g.msg= winTeam===0 ? `Koooooot! Team A (${teamA}) WON 13-0!` : `Koooooot! Team B (${teamB}) WON 13-0!`;else g.msg= winTeam===0 ? `Game Over! Team A (${teamA}) won ${g.teamScore[0]}-${g.teamScore[1]}` : `Game Over! Team B (${teamB}) won ${g.teamScore[1]}-${g.teamScore[0]}`;g.msg+=` | Final ${g.teamScore[0]}-${g.teamScore[1]} | Next in 5s`;io.to(room.id).emit('roundOver',{msg:g.msg,teamScore:g.teamScore,isWhiteWash,winTeam});broadcastGameState(room);
+if(g.leadNo>13){if(g.pending>0){let tm=g.leadOwner%2===0?0:1;let pts=g.pending;g.teamScore[tm]+=pts;io.to(room.id).emit('scoreAward',{team:tm,points:pts,score:[...g.teamScore]});g.pending=0;}g.gameOver=true;let winTeam=g.teamScore[0]>g.teamScore[1]?0:1;let isWhiteWash=(g.teamScore[0]==13&&g.teamScore[1]==0)||(g.teamScore[1]==13&&g.teamScore[0]==0);let teamA=`${room.seats[0]?.name||'P0'}-${room.seats[2]?.name||'P2'}`;let teamB=`${room.seats[1]?.name||'P1'}-${room.seats[3]?.name||'P3'}`;if(isWhiteWash) g.msg= winTeam===0 ? `Koooooot! Team A (${teamA}) WON 13-0!` : `Koooooot! Team B (${teamB}) WON 13-0!`;else g.msg= winTeam===0 ? `Game Over! Team A (${teamA}) won ${g.teamScore[0]}-${g.teamScore[1]}` : `Game Over! Team B (${teamB}) won ${g.teamScore[1]}-${g.teamScore[0]}`;g.msg+=` | Final ${g.teamScore[0]}-${g.teamScore[1]} | Next in 5s`;io.to(room.id).emit('roundOver',{msg:g.msg,teamScore:g.teamScore,isWhiteWash,winTeam});broadcastGameState(room);
 setTimeout(()=>{
  if(!rooms[room.id]) return;
  // PROMOTE QUEUE AT GAME END - FCFS
@@ -279,7 +279,7 @@ socket.on('requestJoinRoom',data=>{
     socket.data.roomId=room.id;
     socket.data.seat=null;
     socket.emit('youAre',{roomId:room.id, seat:null, isSpectator:true, isOwner:false});
-    broadcastGameState(room);
+    io.to(room.id).emit('playerJoined',{name,isSpectator:true});broadcastGameState(room);
     io.emit('roomList',getRoomList());
     LOG(`Spectator join ${name} -> ${room.id}`);
     return;
@@ -308,14 +308,14 @@ socket.on('requestJoinRoom',data=>{
  if(seatIdx===-1){
   socket.join(room.id); socket.data.roomId=room.id;
   socket.emit('youAre',{roomId:room.id,seat:null,isSpectator:true,queued:false});
-  LOG(`Spectator ${name} -> ${room.id} full`);
+  io.to(room.id).emit('playerJoined',{name,isSpectator:true});LOG(`Spectator ${name} -> ${room.id} full`);
   broadcastGameState(room);return;
  }
  room.seats[seatIdx]={playerId:pid,name,socketId:socket.id,isBot:false,takenOver:false,disconnectedAt:null};
  socket.join(room.id); socket.data.roomId=room.id; socket.data.seat=seatIdx;
  room.game.lastActivity=Date.now(); room.game.turnStart=Date.now();
  socket.emit('youAre',{roomId:room.id,seat:seatIdx,isSpectator:false,isOwner:room.ownerId===pid});
- LOG(`Join ${room.id} seat ${seatIdx} ${name}`);
+ LOG(`Join ${room.id} seat ${seatIdx} ${name}`); io.to(room.id).emit('playerJoined',{name,seat:seatIdx,isSpectator:false});
  broadcastGameState(room);
  // CUSTOM ROOMS: don't auto-start, wait for owner Start button
  if(!room.isCustom){

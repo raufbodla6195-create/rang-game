@@ -37,7 +37,7 @@ button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cu
 #lastHand{ display:flex; justify-content:center; gap:4px; min-height:50px; margin:auto; width:98%; max-width:360px; }
 #lastHand .card{ flex:0 1 50px; width:50px; height:56px; background:#fff9; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-size:17px; font-weight:bold; }
 #turn{font-size:16px;font-weight:bold;}
-#toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111; color:white; padding:12px 20px; border-radius:22px; font-size:13px; display:none; z-index:300; }
+#toast{ position:fixed; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#171717; color:white; padding:13px 20px; border:1px solid gold; border-radius:14px; font-size:15px; font-weight:bold; text-align:center; max-width:calc(100% - 36px); box-shadow:0 3px 12px #0009; display:none; z-index:500; }
 #createModal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#000b; z-index:150; align-items:center; justify-content:center; }
 .topBar{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px; }
 .topBar{width:calc(100% - 4px);box-sizing:border-box;gap:4px!important;}
@@ -124,7 +124,65 @@ socket.on('leftRoom',()=>{ document.getElementById('lobby').style.display='block
 function startGame(){ socket.emit('startGame'); }
 function inviteFriends(){ if(!myRoomId){ alert('Join a room first'); return; } let link=location.origin+'/?room='+myRoomId; navigator.clipboard.writeText(link).then(()=>{ showToast('Link copied! 📋'); document.getElementById('inviteBtn').innerText='✅ Copied!'; setTimeout(()=>document.getElementById('inviteBtn').innerText='📩 Invite',2000); }); }
 function shareWhatsApp(){ if(!myRoomId) return; let link=location.origin+'/?room='+myRoomId; let text=encodeURIComponent('Join my Rang game 🃏 '+link); window.open('https://wa.me/?text='+text,'_blank'); }
-function showToast(msg){ let t=document.getElementById('toast'); t.innerText=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',2500); }
+function showToast(msg){ let t=document.getElementById('toast'); t.innerText=msg; t.style.display='block'; clearTimeout(t._hideTimer); t._hideTimer=setTimeout(()=>t.style.display='none',5000); }
+let scoreAudioCtx=null;
+function unlockScoreAudio(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC) return;
+ try{ if(!scoreAudioCtx) scoreAudioCtx=new AC(); if(scoreAudioCtx.state==='suspended') scoreAudioCtx.resume(); }catch(e){}
+}
+document.addEventListener('pointerdown',unlockScoreAudio,{passive:true});
+function playJoinSound(){
+ unlockScoreAudio();
+ if(!scoreAudioCtx || scoreAudioCtx.state!=='running') return;
+ try{
+  const now=scoreAudioCtx.currentTime;
+  [660,880].forEach((hz,i)=>{
+   const osc=scoreAudioCtx.createOscillator(), gain=scoreAudioCtx.createGain();
+   osc.type='sine'; osc.frequency.value=hz;
+   gain.gain.setValueAtTime(0.0001,now+i*0.11);
+   gain.gain.exponentialRampToValueAtTime(0.16,now+i*0.11+0.025);
+   gain.gain.exponentialRampToValueAtTime(0.0001,now+i*0.11+0.32);
+   osc.connect(gain); gain.connect(scoreAudioCtx.destination);
+   osc.start(now+i*0.11); osc.stop(now+i*0.11+0.34);
+  });
+ }catch(e){}
+}
+function playClapSound(){
+ unlockScoreAudio();
+ if(!scoreAudioCtx || scoreAudioCtx.state!=='running') return;
+ try{
+  const ctx=scoreAudioCtx;
+  [0,0.16,0.38].forEach((delay)=>{
+   const duration=0.12;
+   const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*duration),ctx.sampleRate);
+   const data=buffer.getChannelData(0);
+   for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+   const source=ctx.createBufferSource();
+   const filter=ctx.createBiquadFilter();
+   const gain=ctx.createGain();
+   const start=ctx.currentTime+delay;
+   source.buffer=buffer;
+   filter.type='bandpass';
+   filter.frequency.value=1800;
+   filter.Q.value=0.8;
+   gain.gain.setValueAtTime(0.0001,start);
+   gain.gain.exponentialRampToValueAtTime(0.24,start+0.004);
+   gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+   source.connect(filter);
+   filter.connect(gain);
+   gain.connect(ctx.destination);
+   source.start(start);
+   source.stop(start+duration);
+  });
+ }catch(e){}
+}
+socket.on('scoreAward',()=>playClapSound());
+socket.on('playerJoined',d=>{
+ if(!myRoomId) return;
+ playJoinSound();
+ showToast((d.name||'A player')+(d.isSpectator?' joined as spectator':' joined the room'));
+});
 function joinRoom(id,asSpec){
   let pw=null;
   if(id==='bilal-lounge' || id==='c8'){
