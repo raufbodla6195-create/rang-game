@@ -31,14 +31,18 @@ button{ padding:10px 16px; border-radius:10px; border:none; font-weight:bold; cu
 #rang{ background:white; display:table; min-width:160px; height:36px; line-height:36px; padding:0 12px; margin:8px auto; border-radius:30px; font-size:16px; border:4px solid gold; color:black; }
 #msg{ background:#000c; padding:6px; margin:4px; font-size:13px; min-height:18px; border-radius:6px; }
 #center{ display:flex; justify-content:center; gap:6px; margin:8px auto; min-height:72px; width:98%; max-width:380px; border:2px dashed gold; border-radius:10px; padding:6px; background:#0003; }
-#center .card{ flex:0 1 58px; width:58px; height:66px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-weight:bold; font-size:16px; }
+#center .card{ flex:0 1 58px; width:58px; height:66px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-weight:bold; font-size:20px; }
 #hand{ width:100%; padding:4px; display:flex; flex-wrap:wrap; justify-content:center; gap:5px; max-width:380px; margin:10px auto; background:#0002; border-radius:8px; min-height:80px; }
-#hand .hcard{ flex:0 1 56px; width:56px; height:64px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:15px; cursor:pointer; }
+#hand .hcard{ flex:0 1 56px; width:56px; height:64px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:20px; cursor:pointer; }
 #lastHand{ display:flex; justify-content:center; gap:4px; min-height:50px; margin:auto; width:98%; max-width:360px; }
-#lastHand .card{ flex:0 1 50px; width:50px; height:56px; background:#fff9; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-size:14px; font-weight:bold; }
+#lastHand .card{ flex:0 1 50px; width:50px; height:56px; background:#fff9; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-direction:column; font-size:17px; font-weight:bold; }
+#turn{font-size:16px;font-weight:bold;}
 #toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111; color:white; padding:12px 20px; border-radius:22px; font-size:13px; display:none; z-index:300; }
 #createModal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#000b; z-index:150; align-items:center; justify-content:center; }
 .topBar{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px; }
+.topBar{width:calc(100% - 4px);box-sizing:border-box;gap:4px!important;}
+.topBar button{box-sizing:border-box;flex:1 1 0!important;min-width:0;padding-left:2px!important;padding-right:2px!important;font-size:clamp(10px,3vw,12px)!important;white-space:nowrap;}
+
 #voiceFeed{display:none;}
 .voiceMsg{ background:white; color:black; border-radius:14px; padding:6px 10px; margin:4px 0; display:flex; align-items:center; gap:6px; font-size:12px; max-width:85%; }
 #recIndicator{ display:none; background:#a00; color:white; padding:8px; border-radius:20px; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:400; font-weight:bold; animation:pulse 1s infinite; }
@@ -84,7 +88,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 <script src="/socket.io/socket.io.js"></script>
 <script>
 let socket=io(); let mySeat=null, game=null, myRoomId=null, isSpectator=false, isOwner=false;
-let playPending=false, pendingHandCount=0, pendingLeadNo=0, perfPlaySentAt=0;
+let playPending=false, pendingHandCount=0, pendingLeadNo=0;
 function clearPlayPending(){ playPending=false; }
 let orderMap={'♠':0,'♥':1,'♦':2,'♣':3};
 let playerId=localStorage.getItem('playerId')||('P'+Math.random().toString(36).slice(2,7)); localStorage.setItem('playerId',playerId);
@@ -103,7 +107,6 @@ function playCard(i){
  pendingHandCount=hand.length;
  pendingLeadNo=game.leadNo;
  updateUI();
- perfPlaySentAt=performance.now();
  socket.emit('playCard',i);
 }
 function doAuth(){ let pass=document.getElementById('sitePass').value; let name=document.getElementById('playerName').value||'Player'+Math.floor(Math.random()*100); localStorage.setItem('playerName',name); localStorage.setItem('sitePass',pass); socket.emit('auth',{sitePass:pass,playerId,name}); }
@@ -137,7 +140,13 @@ socket.on('needPassword', d=>{
 socket.on('errorMsg', m=>{ clearPlayPending(); updateUI(); alert(m); });
 socket.on('playFail', d=>{ clearPlayPending(); updateUI(); alert(d.msg||'Card play rejected'); });
 
-function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`Score ${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div');let raw=game.seats[t.p]?.name||`P${t.p}`; bot.innerText=(t.p==2&&(raw=='P2'||raw=='Partner'||raw=='Bot'))?'Partner':raw;bot.style.fontSize='14px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[];
+function updateUI(){ if(!game) return; let rangEl=document.getElementById('rang'); let chooserName=game.rangChooser||`P${game.chooser}`;
+if(chooserName==='P1')chooserName='Bot1';
+if(chooserName==='P2')chooserName='Partner';
+if(chooserName==='P3')chooserName='Bot3'; let chooserTxt=game.rang==='?'?`Chooser: ${chooserName}`:`Rang ${game.rang} by ${chooserName}`; rangEl.innerText=`${chooserTxt} | ${game.roomName}`; rangEl.style.color=(game.rang=='♥'||game.rang=='♦')?'red':'black'; document.getElementById('tNo').innerText=`Lead ${game.leadNo}/13`; document.getElementById('score').innerText=`Score ${game.teamScore[0]}-${game.teamScore[1]} Pend:${game.pending}`; let turnName=game.seats[game.turn]?.name||`P${game.turn}`;
+if(turnName==='P1')turnName='Bot1';
+if(turnName==='P2')turnName='Partner';
+if(turnName==='P3')turnName='Bot3'; document.getElementById('turn').innerText=`Turn:${turnName}${game.turn===mySeat?' (YOU)':''}`; document.getElementById('msg').innerText=game.msg; let c=document.getElementById('center'); c.innerHTML=''; game.trick.forEach(t=>{ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); let top=document.createElement('div'); top.innerText=t.c.t; top.style.fontSize='22px'; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div');let raw=game.seats[t.p]?.name||`P${t.p}`; if(raw==='P1')raw='Bot1'; if(raw==='P3')raw='Bot3'; bot.innerText=(t.p==2&&(raw=='P2'||raw=='Partner'||raw=='Bot'))?'Partner':raw;bot.style.fontSize='16px'; d.appendChild(top); d.appendChild(bot); c.appendChild(d); }); for(let i=game.trick.length;i<4;i++){ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); d.style.background='#ffffff22'; d.style.border='1px dashed #fff'; d.innerText='-'; c.appendChild(d); } let h=document.getElementById('hand'); h.innerHTML=''; let myHand=game.hands[mySeat]||[];
 let groups={'♠':[],'♥':[],'♦':[],'♣':[]};
 myHand.forEach((c,i)=>{ if(groups[c.s]) groups[c.s].push({c,orig:i}); });
 ['♠','♥','♦','♣'].forEach(suit=>{
@@ -147,7 +156,7 @@ myHand.forEach((c,i)=>{ if(groups[c.s]) groups[c.s].push({c,orig:i}); });
   row.style.display='flex'; row.style.gap='5px'; row.style.width='100%'; row.style.justifyContent='center';
   row.style.padding='3px'; row.style.borderBottom='1px dashed #ffffff33';
   let label=document.createElement('div');
-  label.innerText=suit; label.style.width='16px'; label.style.color=(suit=='♥'||suit=='♦')?'red':'white';
+  label.innerText=suit; label.style.width='22px'; label.style.fontSize='20px'; label.style.color=(suit=='♥'||suit=='♦')?'red':'white';
   row.appendChild(label);
   suitCards.forEach(obj=>{
     let d=document.createElement('div'); d.className='hcard notranslate'; d.setAttribute('translate','no');
@@ -157,29 +166,13 @@ myHand.forEach((c,i)=>{ if(groups[c.s]) groups[c.s].push({c,orig:i}); });
     row.appendChild(d);
   });
   h.appendChild(row);
-}); let lh=document.getElementById('lastHand'); lh.innerHTML=''; (game.lastTrick||[]).forEach(t=>{ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); let top=document.createElement('div'); top.innerText=t.c.t; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div'); bot.innerText=game.seats[t.p]?.name||`P${t.p}`; bot.style.fontSize='9px'; d.appendChild(top); d.appendChild(bot); lh.appendChild(d); }); let rp=document.getElementById('rangPicker'); if(game.rang==='?' && game.chooser===mySeat && !isSpectator) rp.style.display='block'; else rp.style.display='none'; }
+}); let lh=document.getElementById('lastHand'); lh.innerHTML=''; (game.lastTrick||[]).forEach(t=>{ let d=document.createElement('div'); d.className='card notranslate'; d.setAttribute('translate','no'); let top=document.createElement('div'); top.innerText=t.c.t; top.style.fontSize='20px'; top.style.color=(t.c.s=='♥'||t.c.s=='♦')?'red':'black'; let bot=document.createElement('div'); let raw=game.seats[t.p]?.name||`P${t.p}`; if(raw==='P1')raw='Bot1'; if(t.p==2&&(raw==='P2'||raw==='Partner'||raw==='Bot'))raw='Partner'; if(raw==='P3')raw='Bot3'; bot.innerText=raw; bot.style.fontSize='14px'; d.appendChild(top); d.appendChild(bot); lh.appendChild(d); }); let rp=document.getElementById('rangPicker'); if(game.rang==='?' && game.chooser===mySeat && !isSpectator) rp.style.display='block'; else rp.style.display='none'; }
 socket.on('gameState',g=>{
- const perfRenderStart=performance.now();
- const perfWasPending=playPending;
- const perfAckMs=perfWasPending && perfPlaySentAt
-   ? perfRenderStart-perfPlaySentAt : null;
  if(playPending && (g.turn!==mySeat ||
     (g.hands?.[mySeat]||[]).length<pendingHandCount ||
     g.leadNo!==pendingLeadNo)) clearPlayPending();
  game=g;
  updateUI();
- const perfRenderMs=performance.now()-perfRenderStart;
- if(perfWasPending && perfAckMs!==null){
-   socket.emit('clientPerf',{
-     ackMs:perfAckMs,
-     renderMs:perfRenderMs
-   });
-   console.log('[PERF] card acknowledgement', {
-     ackMs:Math.round(perfAckMs),
-     renderMs:Math.round(perfRenderMs)
-   });
-   perfPlaySentAt=0;
- }
 });
 socket.on('disconnect',()=>{ clearPlayPending(); });
 socket.on('roundOver',d=>{ document.getElementById('banner').style.display='flex'; document.getElementById('bannerTitle').innerText=d.msg.split('|')[0]; document.getElementById('bannerScore').innerText=d.msg; setTimeout(()=>{ document.getElementById('banner').style.display='none'; },5000); });

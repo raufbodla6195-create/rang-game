@@ -144,9 +144,7 @@ if(g.trick.length===0){let all=[...g.hands[p]];if(g.leadNo<12 && isScoringLeadAv
 let low=[...playable].sort((a,b)=>a.o-b.o)[0];playCardInternal(room,p,g.hands[p].indexOf(low),'lowest follow');
 }
 function playCardInternal(room,p,idx,reason=''){let g=room.game;if(!g||g.gameOver) return;let card=g.hands[p][idx];if(!card) return;let led=g.trick.length?g.trick[0].c.s:card.s;if(g.trick.length && card.s!==led) g.knownVoids[p].add(led);g.cardHistory.push({trickNo:g.leadNo,player:p,card:{...card},ledSuit:led,playType: card.s!==led ? (card.s===g.rang?'cut':'discard') : 'follow'});g.trick.push({p,c:card});g.hands[p].splice(idx,1);g.turn=(g.turn+1)%4;g.lastActivity=Date.now();g.turnStart=Date.now();
-let perfBroadcastStart=Date.now();
-broadcastGameState(room);
-LOG(`[PERF] broadcast room=${room.id} trick=${g.trick.length} duration=${Date.now()-perfBroadcastStart}ms`);if(g.trick.length===4) setTimeout(()=>endTrick(room),1500);else setTimeout(()=>checkBot(room),900);}
+broadcastGameState(room);if(g.trick.length===4) setTimeout(()=>endTrick(room),1500);else setTimeout(()=>checkBot(room),900);}
 function endTrick(room){
 let g=room.game;if(!g||g.trick.length!==4) return;let leadWasScoring=RangRules.isScoringLead({leadNo:g.leadNo,firstDone:g.firstDone,pending:g.pending});let leadStarter=g.trick[0].p;let leadStartedWithAce=g.trick[0].c.o===14;let winner=RangRules.getTrickWinner(g.trick,g.rang);if(!leadWasScoring && leadStartedWithAce && winner.p===leadStarter) g.aceScoringLeadBlocked[leadStarter]=true;g.lastTrickWinner=winner.p;g.lastTrick=[...g.trick];g.pending++;if(winner.p!==g.leadOwner){g.msg=`CUT by P${winner.p} (${room.seats[winner.p]?.name||'BOT'})! Pend=${g.pending} Adv to P${winner.p}`;g.leadOwner=winner.p;g.leadNo++;g.trick=[];g.turn=winner.p;}else{let need=RangRules.requiredPending({leadNo:g.leadNo,firstDone:g.firstDone});if(g.pending>=need){let pts=g.pending;let tm=winner.p%2===0?0:1;g.teamScore[tm]+=pts;g.lastScoringWinner=winner.p;g.lastScoringLeadNo=g.leadNo;g.msg=`P${winner.p} WINS unopposed! ${pts} leads => +${pts} => ${g.teamScore[0]}-${g.teamScore[1]}`;g.pending=0;g.firstDone=true;g.leadNo++;g.leadOwner=winner.p;g.trick=[];g.turn=winner.p;}else{g.msg=`P${winner.p} own win Pend=${g.pending} need=${need} No count`;g.leadNo++;g.trick=[];g.turn=winner.p;}}
 g.lastActivity=Date.now();g.turnStart=Date.now();
@@ -332,14 +330,7 @@ socket.on('chooseRang',rang=>{
  room.game.msg=`${room.game.rangChooserName} picked Rang ${rang}. All have 13 cards.`;
  dealRemaining(room); broadcastGameState(room); setTimeout(()=>checkBot(room),900);
 });
-socket.on('clientPerf',d=>{
- if(d && Number.isFinite(d.ackMs) && Number.isFinite(d.renderMs)){
-   LOG(`[PERF] client room=${socket.data.roomId} seat=${socket.data.seat} ack=${Math.round(d.ackMs)}ms render=${Math.round(d.renderMs)}ms`);
- }
-});
 socket.on('playCard',idx=>{
- const perfReceived=Date.now();
- LOG(`[PERF] playCard received room=${socket.data.roomId} seat=${socket.data.seat}`);
  let room=rooms[socket.data.roomId]; if(!room||!room.game) return;
  if(room.game.rang==='?'){socket.emit('playFail',{msg:'Rang not picked yet'});return;}
  let seat=socket.data.seat; if(seat===null||room.game.turn!==seat){socket.emit('playFail',{msg:'Not your turn'});return;}
@@ -357,7 +348,6 @@ socket.on('playCard',idx=>{
  if(room.game.trick.length===0 && room.game.leadNo<12 && scoring && room.game.aceScoringLeadBlocked[seat] && hand[idx].o===14){socket.emit('playFail',{msg:'Ace lead is blocked'});return;}
  if(scoring && room.game.aceScoringLeadBlocked[seat] && room.game.trick.length===0) room.game.aceScoringLeadBlocked[seat]=false;
  playCardInternal(room,seat,idx);
- LOG(`[PERF] playCard completed room=${room.id} seat=${seat} duration=${Date.now()-perfReceived}ms`);
 });
 socket.on('leaveRoom',()=>{
  let roomId=socket.data.roomId; if(!roomId) return; let room=rooms[roomId]; if(!room) return;
